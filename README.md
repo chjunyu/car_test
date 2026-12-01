@@ -48,3 +48,13 @@ cp .env.example .env
 ### 4. 导出 Godot 4 Web 3D 引擎
 - 用 **Godot 4.3+** 打开 `godot-garage/project.godot`。
 - 在 `Project -> Export` 中选择预设 **`Web (Single-Threaded)`** 导出至 `web/public/godot/index.html`。
+
+### 5. 启动 Next.js 前端
+```bash
+cd web
+cp .env.example .env.local
+npm install
+npm run dev
+```
+打开 `http://localhost:3000` 即可访问首页、Bio-AI Lab (`/create`)、3D 车库 (`/garage/demo-eagle`)、Staff 看板 (`/staff/dashboard`) 与 Admin 权重后台 (`/admin`)。
+
