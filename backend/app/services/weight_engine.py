@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 
 from app.models.schemas import AeroMetrics, PaintConfig, VehicleConfig, VehiclePartsSelection, WeightEntry
+from app.services.supabase_client import supabase_client
 
 
 @dataclass
@@ -34,7 +36,10 @@ DEFAULT_PARTS: dict[str, PartMeta] = {
 
 
 class WeightEngine:
-    """Human-in-the-Loop (HITL) trait-to-vehicle scoring & online weight optimizer."""
+    """Human-in-the-Loop (HITL) trait-to-vehicle scoring & online weight optimizer.
+
+    Persists to Supabase `public.trait_vehicle_weights` when configured; otherwise uses in-memory store.
+    """
 
     LEARNING_RATE: float = 0.08
     MIN_WEIGHT: float = -5.0
@@ -79,22 +84,28 @@ class WeightEngine:
             self._next_id += 1
 
     def list_weights(self) -> list[WeightEntry]:
+        if supabase_client.enabled:
+            rows = supabase_client.select(
+                "trait_vehicle_weights",
+                {"select": "id,trait_key,part_id,weight,sample_count,is_locked", "order": "id.asc"},
+            )
+            return [WeightEntry(**row) for row in rows]
         return list(self._weights)
 
-    def _find_entry(self, trait_key: str, part_id: str) -> WeightEntry | None:
-        for entry in self._weights:
+    def _find_entry(self, weights: list[WeightEntry], trait_key: str, part_id: str) -> WeightEntry | None:
+        for entry in weights:
             if entry.trait_key == trait_key and entry.part_id == part_id:
                 return entry
         return None
 
-    def _best_part_for_type(self, part_type: str, traits: list[str]) -> str:
+    def _best_part_for_type(self, weights: list[WeightEntry], part_type: str, traits: list[str]) -> str:
         candidates = [p.id for p in DEFAULT_PARTS.values() if p.part_type == part_type]
         best_id = candidates[0]
         best_score = float("-inf")
         for part_id in candidates:
             score = sum(
                 entry.weight
-                for entry in self._weights
+                for entry in weights
                 if entry.part_id == part_id and entry.trait_key in traits
             )
             if score > best_score:
@@ -103,11 +114,12 @@ class WeightEngine:
         return best_id
 
     def recommend(self, traits: list[str], palette: list[str]) -> tuple[VehicleConfig, AeroMetrics, float]:
-        chassis_id = self._best_part_for_type("chassis", traits)
-        wheel_id = self._best_part_for_type("wheel", traits)
-        spoiler_id = self._best_part_for_type("spoiler", traits)
-        headlight_id = self._best_part_for_type("headlight", traits)
-        bodykit_id = self._best_part_for_type("bodykit", traits)
+        weights = self.list_weights()
+        chassis_id = self._best_part_for_type(weights, "chassis", traits)
+        wheel_id = self._best_part_for_type(weights, "wheel", traits)
+        spoiler_id = self._best_part_for_type(weights, "spoiler", traits)
+        headlight_id = self._best_part_for_type(weights, "headlight", traits)
+        bodykit_id = self._best_part_for_type(weights, "bodykit", traits)
 
         primary = palette[0] if len(palette) > 0 else "#D4AF37"
         secondary = palette[1] if len(palette) > 1 else "#1C1C1C"
@@ -144,35 +156,74 @@ class WeightEngine:
 
     def apply_user_rating(self, traits: list[str], part_ids: list[str], rating: int) -> list[WeightEntry]:
         """Update unlocked weights using W_new = clip(W_old + lr * delta, -5, 5)."""
-        delta = (rating - 3) / 2.0  # maps 1..5 -> -1.0..+1.0
+        delta = (rating - 3) / 2.0
         updated: list[WeightEntry] = []
+        current_weights = self.list_weights()
 
         for trait in traits:
             for part_id in part_ids:
                 if part_id not in DEFAULT_PARTS:
                     continue
-                entry = self._find_entry(trait, part_id)
+                entry = self._find_entry(current_weights, trait, part_id)
                 if entry is None:
                     new_w = max(self.MIN_WEIGHT, min(self.MAX_WEIGHT, round(self.LEARNING_RATE * delta, 4)))
-                    entry = WeightEntry(
-                        id=self._next_id,
-                        trait_key=trait,
-                        part_id=part_id,
-                        weight=new_w,
-                        sample_count=1,
-                        is_locked=False,
-                    )
-                    self._next_id += 1
-                    self._weights.append(entry)
-                    updated.append(entry)
+                    if supabase_client.enabled:
+                        rows = supabase_client.upsert(
+                            "trait_vehicle_weights",
+                            {
+                                "trait_key": trait,
+                                "part_id": part_id,
+                                "weight": new_w,
+                                "sample_count": 1,
+                                "is_locked": False,
+                                "updated_at": datetime.now(timezone.utc).isoformat(),
+                            },
+                            on_conflict="trait_key,part_id",
+                        )
+                        if rows:
+                            updated.append(WeightEntry(**rows[0]))
+                    else:
+                        new_entry = WeightEntry(
+                            id=self._next_id,
+                            trait_key=trait,
+                            part_id=part_id,
+                            weight=new_w,
+                            sample_count=1,
+                            is_locked=False,
+                        )
+                        self._next_id += 1
+                        self._weights.append(new_entry)
+                        updated.append(new_entry)
                 elif not entry.is_locked:
-                    new_w = entry.weight + self.LEARNING_RATE * delta
-                    entry.weight = round(max(self.MIN_WEIGHT, min(self.MAX_WEIGHT, new_w)), 4)
-                    entry.sample_count += 1
-                    updated.append(entry)
+                    new_w = round(max(self.MIN_WEIGHT, min(self.MAX_WEIGHT, entry.weight + self.LEARNING_RATE * delta)), 4)
+                    if supabase_client.enabled:
+                        rows = supabase_client.update(
+                            "trait_vehicle_weights",
+                            {"id": f"eq.{entry.id}"},
+                            {
+                                "weight": new_w,
+                                "sample_count": entry.sample_count + 1,
+                                "updated_at": datetime.now(timezone.utc).isoformat(),
+                            },
+                        )
+                        if rows:
+                            updated.append(WeightEntry(**rows[0]))
+                    else:
+                        entry.weight = new_w
+                        entry.sample_count += 1
+                        updated.append(entry)
         return updated
 
     def admin_update_weight(self, weight_id: int, weight: float | None, is_locked: bool | None) -> WeightEntry | None:
+        if supabase_client.enabled:
+            patch: dict[str, object] = {"updated_at": datetime.now(timezone.utc).isoformat()}
+            if weight is not None:
+                patch["weight"] = round(max(self.MIN_WEIGHT, min(self.MAX_WEIGHT, weight)), 4)
+            if is_locked is not None:
+                patch["is_locked"] = is_locked
+            rows = supabase_client.update("trait_vehicle_weights", {"id": f"eq.{weight_id}"}, patch)
+            return WeightEntry(**rows[0]) if rows else None
+
         for entry in self._weights:
             if entry.id == weight_id:
                 if weight is not None:

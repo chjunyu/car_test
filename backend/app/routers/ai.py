@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from uuid import uuid4
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from app.core.security import AuthUser, get_current_user
@@ -16,6 +15,7 @@ from app.services.ai_pipeline import (
     analyze_creature_heuristic,
     build_sd_prompt,
     dispatch_generation_job,
+    persist_creature_upload,
 )
 from app.services.weight_engine import weight_engine
 
@@ -32,12 +32,14 @@ async def analyze_creature(
     if len(content) > 10 * 1024 * 1024:
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image exceeds 10MB")
 
-    creature = analyze_creature_heuristic(file.filename or "creature.png", content, creature_hint)
+    filename = file.filename or "creature.png"
+    creature = analyze_creature_heuristic(filename, content, creature_hint)
+    upload_id = persist_creature_upload(user.id, filename, content, file.content_type or "image/png", creature)
     vehicle_config, aero_metrics, price = weight_engine.recommend(creature.traits, creature.palette)
     prompt = build_sd_prompt(creature, vehicle_config.chassis_id)
 
     return AnalyzeCreatureResponse(
-        upload_id=f"upl_{uuid4().hex[:10]}",
+        upload_id=upload_id,
         creature=creature,
         vehicle_config=vehicle_config,
         aero_metrics=aero_metrics,
@@ -51,7 +53,13 @@ async def generate_concept(
     payload: GenerateConceptRequest,
     user: AuthUser = Depends(get_current_user),
 ) -> AIJobResponse:
-    return dispatch_generation_job(payload.creature_name, payload.prompt, payload.job_type)
+    return dispatch_generation_job(
+        user_id=user.id,
+        creature_name=payload.creature_name,
+        prompt=payload.prompt,
+        job_type=payload.job_type,
+        upload_id=payload.upload_id,
+    )
 
 
 @router.get("/jobs/{job_id}", response_model=AIJobResponse)
