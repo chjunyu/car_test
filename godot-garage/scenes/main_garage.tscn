@@ -1,28 +1,92 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/garage_controller.gd" id="1_ctrl"]
+[ext_resource type="Script" path="res://scripts/glb_runtime_loader.gd" id="2_loader"]
+[ext_resource type="Script" path="res://scripts/door_safety_stage.gd" id="3_safety"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMat_studio"]
+sky_top_color = Color(0.06, 0.09, 0.15, 1)
+sky_horizon_color = Color(0.14, 0.18, 0.26, 1)
+ground_bottom_color = Color(0.04, 0.05, 0.08, 1)
+
+[sub_resource type="Sky" id="Sky_studio"]
+sky_material = SubResource("SkyMat_studio")
+
+[sub_resource type="Environment" id="Env_studio"]
+background_mode = 2
+sky = SubResource("Sky_studio")
+ambient_light_source = 3
+ambient_light_energy = 0.75
 
 [sub_resource type="BoxMesh" id="BoxMesh_chassis"]
-size = Vector3(1.92, 0.65, 4.4)
+size = Vector3(1.92, 0.58, 4.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cabin"]
+size = Vector3(1.56, 0.44, 2.0)
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_body"]
 size = Vector3(1.92, 0.65, 4.4)
 
 [sub_resource type="BoxMesh" id="BoxMesh_door"]
-size = Vector3(0.08, 0.52, 1.05)
+size = Vector3(0.08, 0.48, 1.05)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_wheel"]
+top_radius = 0.36
+bottom_radius = 0.36
+height = 0.26
+radial_segments = 18
+
+[sub_resource type="StandardMaterial3D" id="Mat_tire"]
+albedo_color = Color(0.1, 0.11, 0.13, 1)
+roughness = 0.75
 
 [sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_wind"]
+emission_shape = 3
+emission_box_extents = Vector3(1.2, 0.65, 0.1)
 direction = Vector3(0, 0, -1)
-spread = 4.0
-initial_velocity_min = 12.0
-initial_velocity_max = 18.0
+spread = 3.0
+initial_velocity_min = 14.0
+initial_velocity_max = 20.0
 gravity = Vector3(0, 0, 0)
+color = Color(0.22, 0.82, 0.98, 0.85)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wind_streak"]
+size = Vector3(0.03, 0.03, 0.85)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ref_car"]
+size = Vector3(1.84, 1.15, 4.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ground"]
+size = Vector3(160, 0.2, 160)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ground"]
+size = Vector3(160, 0.2, 160)
+
+[sub_resource type="StandardMaterial3D" id="Mat_asphalt"]
+albedo_color = Color(0.12, 0.14, 0.17, 1)
+roughness = 0.9
+
+[sub_resource type="BoxMesh" id="BoxMesh_barrier"]
+size = Vector3(160, 1.4, 1.0)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_barrier"]
+size = Vector3(160, 1.4, 1.0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gantry"]
+size = Vector3(12.0, 0.6, 0.8)
 
 [node name="MainRoot" type="Node3D"]
 script = ExtResource("1_ctrl")
 
+[node name="GlbRuntimeLoader" type="Node" parent="."]
+script = ExtResource("2_loader")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_studio")
+
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.866, -0.353, 0.353, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 8, 6)
+transform = Transform3D(0.866, -0.353, 0.353, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 10, 8)
+light_energy = 1.35
 shadow_enabled = true
 
 [node name="CameraRig" type="Node3D" parent="."]
@@ -32,17 +96,23 @@ transform = Transform3D(1, 0, 0, 0, 0.94, 0.342, 0, -0.342, 0.94, 0, 2.2, 6.2)
 current = true
 
 [node name="VehicleAssembly" type="VehicleBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+mass = 1350.0
 freeze = true
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="VehicleAssembly"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.52, 0)
 shape = SubResource("BoxShape3D_body")
 
 [node name="ChassisMesh" type="Node3D" parent="VehicleAssembly"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.52, 0)
 
 [node name="BodyPlaceholder" type="MeshInstance3D" parent="VehicleAssembly/ChassisMesh"]
 mesh = SubResource("BoxMesh_chassis")
+
+[node name="CabinPlaceholder" type="MeshInstance3D" parent="VehicleAssembly/ChassisMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, -0.2)
+mesh = SubResource("BoxMesh_cabin")
 
 [node name="PivotDoorLeft" type="Node3D" parent="VehicleAssembly/ChassisMesh"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.96, 0, 0.55)
@@ -59,27 +129,134 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.52)
 mesh = SubResource("BoxMesh_door")
 
 [node name="slot_spoiler" type="Marker3D" parent="VehicleAssembly/ChassisMesh"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, -2.05)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, -2.05)
 
 [node name="slot_headlight" type="Marker3D" parent="VehicleAssembly/ChassisMesh"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 2.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.08, 2.2)
 
 [node name="slot_bodykit" type="Marker3D" parent="VehicleAssembly/ChassisMesh"]
 
 [node name="slot_hood_ornament" type="Marker3D" parent="VehicleAssembly/ChassisMesh"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, 1.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.34, 1.85)
+
+[node name="WheelFL" type="VehicleWheel3D" parent="VehicleAssembly"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.96, 0.2, 1.38)
+use_as_steering = true
+wheel_radius = 0.36
+wheel_rest_length = 0.16
+wheel_friction_slip = 2.8
+suspension_travel = 0.25
+suspension_stiffness = 38.0
+damping_compression = 0.85
+damping_relaxation = 0.95
+
+[node name="TireMeshFL" type="MeshInstance3D" parent="VehicleAssembly/WheelFL"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_wheel")
+surface_material_override/0 = SubResource("Mat_tire")
+
+[node name="WheelFR" type="VehicleWheel3D" parent="VehicleAssembly"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.96, 0.2, 1.38)
+use_as_steering = true
+wheel_radius = 0.36
+wheel_rest_length = 0.16
+wheel_friction_slip = 2.8
+suspension_travel = 0.25
+suspension_stiffness = 38.0
+damping_compression = 0.85
+damping_relaxation = 0.95
+
+[node name="TireMeshFR" type="MeshInstance3D" parent="VehicleAssembly/WheelFR"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_wheel")
+surface_material_override/0 = SubResource("Mat_tire")
+
+[node name="WheelRL" type="VehicleWheel3D" parent="VehicleAssembly"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.96, 0.2, -1.38)
+use_as_traction = true
+wheel_radius = 0.36
+wheel_rest_length = 0.16
+wheel_friction_slip = 2.8
+suspension_travel = 0.25
+suspension_stiffness = 38.0
+damping_compression = 0.85
+damping_relaxation = 0.95
+
+[node name="TireMeshRL" type="MeshInstance3D" parent="VehicleAssembly/WheelRL"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_wheel")
+surface_material_override/0 = SubResource("Mat_tire")
+
+[node name="WheelRR" type="VehicleWheel3D" parent="VehicleAssembly"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.96, 0.2, -1.38)
+use_as_traction = true
+wheel_radius = 0.36
+wheel_rest_length = 0.16
+wheel_friction_slip = 2.8
+suspension_travel = 0.25
+suspension_stiffness = 38.0
+damping_compression = 0.85
+damping_relaxation = 0.95
+
+[node name="TireMeshRR" type="MeshInstance3D" parent="VehicleAssembly/WheelRR"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("CylinderMesh_wheel")
+surface_material_override/0 = SubResource("Mat_tire")
 
 [node name="WindTunnelRig" type="Node3D" parent="."]
 visible = false
 
 [node name="AirflowParticles" type="GPUParticles3D" parent="WindTunnelRig"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 3.8)
-amount = 240
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 4.2)
+emitting = false
+amount = 280
 lifetime = 0.65
 process_material = SubResource("ParticleProcessMaterial_wind")
+draw_pass_1 = SubResource("BoxMesh_wind_streak")
 
 [node name="DoorSafetyStage" type="Node3D" parent="."]
 visible = false
+script = ExtResource("3_safety")
+
+[node name="ParkedCarLeft" type="MeshInstance3D" parent="DoorSafetyStage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.12, 0.6, 0)
+mesh = SubResource("BoxMesh_ref_car")
+
+[node name="ParkedCarRight" type="MeshInstance3D" parent="DoorSafetyStage"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.12, 0.6, 0)
+mesh = SubResource("BoxMesh_ref_car")
 
 [node name="TestTrack" type="Node3D" parent="."]
 visible = false
+
+[node name="AsphaltGround" type="StaticBody3D" parent="TestTrack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
+
+[node name="GroundMesh" type="MeshInstance3D" parent="TestTrack/AsphaltGround"]
+mesh = SubResource("BoxMesh_ground")
+surface_material_override/0 = SubResource("Mat_asphalt")
+
+[node name="GroundCollision" type="CollisionShape3D" parent="TestTrack/AsphaltGround"]
+shape = SubResource("BoxShape3D_ground")
+
+[node name="BarrierNorth" type="StaticBody3D" parent="TestTrack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 80)
+
+[node name="Mesh" type="MeshInstance3D" parent="TestTrack/BarrierNorth"]
+mesh = SubResource("BoxMesh_barrier")
+
+[node name="Col" type="CollisionShape3D" parent="TestTrack/BarrierNorth"]
+shape = SubResource("BoxShape3D_barrier")
+
+[node name="BarrierSouth" type="StaticBody3D" parent="TestTrack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, -80)
+
+[node name="Mesh" type="MeshInstance3D" parent="TestTrack/BarrierSouth"]
+mesh = SubResource("BoxMesh_barrier")
+
+[node name="Col" type="CollisionShape3D" parent="TestTrack/BarrierSouth"]
+shape = SubResource("BoxShape3D_barrier")
+
+[node name="StartGantry" type="MeshInstance3D" parent="TestTrack"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.5, 10)
+mesh = SubResource("BoxMesh_gantry")

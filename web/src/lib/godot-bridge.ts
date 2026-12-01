@@ -26,9 +26,16 @@ export interface SafetyTelemetry {
   bay_width_m: number;
 }
 
+export interface DriveTelemetry {
+  speed_kmh: number;
+  steering_deg: number;
+  braking: boolean;
+}
+
 export type GodotInboundMessage =
   | { type: "GODOT_READY"; payload: { version: string } }
   | { type: "SAFETY_TELEMETRY"; payload: SafetyTelemetry }
+  | { type: "DRIVE_TELEMETRY"; payload: DriveTelemetry }
   | { type: "PREVIEW_CAPTURED"; payload: { image_base64: string } };
 
 export type GodotOutboundMessage =
