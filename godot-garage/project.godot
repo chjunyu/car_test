@@ -1,0 +1,26 @@
+; Engine configuration file.
+; Locked to Godot 4 Compatibility (WebGL 2) renderer & GDScript for Web export.
+
+config_version=5
+
+[application]
+
+config/name="BioMorph Garage 3D"
+run/main_scene="res://scenes/main_garage.tscn"
+config/features=PackedStringArray("4.3", "GL Compatibility")
+
+[autoload]
+
+WebBridge="*res://scripts/web_bridge.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

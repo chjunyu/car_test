@@ -1,0 +1,85 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/garage_controller.gd" id="1_ctrl"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_chassis"]
+size = Vector3(1.92, 0.65, 4.4)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_body"]
+size = Vector3(1.92, 0.65, 4.4)
+
+[sub_resource type="BoxMesh" id="BoxMesh_door"]
+size = Vector3(0.08, 0.52, 1.05)
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_wind"]
+direction = Vector3(0, 0, -1)
+spread = 4.0
+initial_velocity_min = 12.0
+initial_velocity_max = 18.0
+gravity = Vector3(0, 0, 0)
+
+[node name="MainRoot" type="Node3D"]
+script = ExtResource("1_ctrl")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.353, 0.353, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 8, 6)
+shadow_enabled = true
+
+[node name="CameraRig" type="Node3D" parent="."]
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig"]
+transform = Transform3D(1, 0, 0, 0, 0.94, 0.342, 0, -0.342, 0.94, 0, 2.2, 6.2)
+current = true
+
+[node name="VehicleAssembly" type="VehicleBody3D" parent="."]
+freeze = true
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="VehicleAssembly"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+shape = SubResource("BoxShape3D_body")
+
+[node name="ChassisMesh" type="Node3D" parent="VehicleAssembly"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
+
+[node name="BodyPlaceholder" type="MeshInstance3D" parent="VehicleAssembly/ChassisMesh"]
+mesh = SubResource("BoxMesh_chassis")
+
+[node name="PivotDoorLeft" type="Node3D" parent="VehicleAssembly/ChassisMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.96, 0, 0.55)
+
+[node name="DoorLeftMesh" type="MeshInstance3D" parent="VehicleAssembly/ChassisMesh/PivotDoorLeft"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.52)
+mesh = SubResource("BoxMesh_door")
+
+[node name="PivotDoorRight" type="Node3D" parent="VehicleAssembly/ChassisMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.96, 0, 0.55)
+
+[node name="DoorRightMesh" type="MeshInstance3D" parent="VehicleAssembly/ChassisMesh/PivotDoorRight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.52)
+mesh = SubResource("BoxMesh_door")
+
+[node name="slot_spoiler" type="Marker3D" parent="VehicleAssembly/ChassisMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, -2.05)
+
+[node name="slot_headlight" type="Marker3D" parent="VehicleAssembly/ChassisMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 2.2)
+
+[node name="slot_bodykit" type="Marker3D" parent="VehicleAssembly/ChassisMesh"]
+
+[node name="slot_hood_ornament" type="Marker3D" parent="VehicleAssembly/ChassisMesh"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, 1.85)
+
+[node name="WindTunnelRig" type="Node3D" parent="."]
+visible = false
+
+[node name="AirflowParticles" type="GPUParticles3D" parent="WindTunnelRig"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 3.8)
+amount = 240
+lifetime = 0.65
+process_material = SubResource("ParticleProcessMaterial_wind")
+
+[node name="DoorSafetyStage" type="Node3D" parent="."]
+visible = false
+
+[node name="TestTrack" type="Node3D" parent="."]
+visible = false

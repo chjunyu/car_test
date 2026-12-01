@@ -1,0 +1,136 @@
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+from pydantic import BaseModel, Field
+
+
+RoleType = Literal["user", "staff", "admin"]
+OrderStatus = Literal[
+    "pending_quote",
+    "quoted",
+    "paid_mock",
+    "in_production",
+    "ready_to_install",
+    "shipped",
+    "completed",
+    "cancelled",
+]
+
+
+class CreatureProfile(BaseModel):
+    name: str
+    category: Literal["mammal", "bird", "reptile", "amphibian", "fish", "fantasy", "other"]
+    confidence: float = Field(ge=0.0, le=1.0, default=0.92)
+    traits: list[str]
+    palette: list[str]
+    texture_style: str = "metallic_bio"
+
+
+class PaintConfig(BaseModel):
+    primary_hex: str = "#D4AF37"
+    secondary_hex: str = "#1C1C1C"
+    metallic: float = Field(ge=0.0, le=1.0, default=0.8)
+    roughness: float = Field(ge=0.0, le=1.0, default=0.25)
+    wrap_texture_url: str | None = None
+
+
+class VehiclePartsSelection(BaseModel):
+    wheel: str
+    spoiler: str
+    headlight: str
+    bodykit: str
+    ornament_glb_url: str | None = None
+
+
+class VehicleConfig(BaseModel):
+    chassis_id: str
+    parts: VehiclePartsSelection
+    paint: PaintConfig
+    suspension_offset: float = Field(ge=-0.06, le=0.06, default=0.0)
+
+
+class AeroMetrics(BaseModel):
+    drag_coefficient: float
+    downforce_newtons: float
+    aero_grade: Literal["S", "A", "B", "C"]
+
+
+class AnalyzeCreatureResponse(BaseModel):
+    upload_id: str
+    creature: CreatureProfile
+    vehicle_config: VehicleConfig
+    aero_metrics: AeroMetrics
+    generation_prompt: str
+    estimated_price: float
+
+
+class GenerateConceptRequest(BaseModel):
+    upload_id: str | None = None
+    creature_name: str
+    prompt: str
+    job_type: Literal["concept_image", "wrap_texture", "ornament_3d"] = "concept_image"
+
+
+class AIJobResponse(BaseModel):
+    id: str
+    job_type: str
+    status: Literal["queued", "processing", "succeeded", "failed_fallback"]
+    result_url: str | None = None
+    fallback_used: bool = False
+    route_used: Literal["colab", "cloud_api", "fallback_cache"] = "fallback_cache"
+    created_at: datetime
+
+
+class RateBuildRequest(BaseModel):
+    traits: list[str]
+    part_ids: list[str]
+    rating: int = Field(ge=1, le=5)
+    feedback_text: str | None = None
+
+
+class WeightEntry(BaseModel):
+    id: int
+    trait_key: str
+    part_id: str
+    weight: float
+    sample_count: int
+    is_locked: bool = False
+
+
+class UpdateWeightRequest(BaseModel):
+    weight: float | None = Field(default=None, ge=-5.0, le=5.0)
+    is_locked: bool | None = None
+
+
+class ColabHeartbeatRequest(BaseModel):
+    sd_endpoint: str | None = None
+    vlm_endpoint: str | None = None
+
+
+class CreateOrderRequest(BaseModel):
+    build_id: str
+    base_price: float = Field(ge=0)
+
+
+class QuoteOrderRequest(BaseModel):
+    quoted_price: float = Field(gt=0)
+    quote_note: str | None = None
+
+
+class UpdateOrderStatusRequest(BaseModel):
+    status: OrderStatus
+
+
+class OrderResponse(BaseModel):
+    id: str
+    order_no: str
+    user_id: str
+    build_id: str
+    status: OrderStatus
+    base_price: float
+    quoted_price: float | None = None
+    quote_note: str | None = None
+    paid_at: datetime | None = None
+    created_at: datetime
+    updated_at: datetime

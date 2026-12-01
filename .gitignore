@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.env
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+.env.local
+
+# Godot
+godot-garage/.godot/
+*.import
+
+# OS
+.DS_Store
+Thumbs.db

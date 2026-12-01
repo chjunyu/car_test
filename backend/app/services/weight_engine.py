@@ -1,0 +1,186 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from app.models.schemas import AeroMetrics, PaintConfig, VehicleConfig, VehiclePartsSelection, WeightEntry
+
+
+@dataclass
+class PartMeta:
+    id: str
+    part_type: str
+    name: str
+    base_price: float
+    drag_delta: float
+    downforce_delta: float
+
+
+DEFAULT_PARTS: dict[str, PartMeta] = {
+    "chassis_aero_coupe": PartMeta("chassis_aero_coupe", "chassis", "Apex Aero Coupe", 12000, 0.28, 120),
+    "chassis_fighter_jet": PartMeta("chassis_fighter_jet", "chassis", "SkyTalon Fighter Concept", 18500, 0.22, 210),
+    "chassis_armored_suv": PartMeta("chassis_armored_suv", "chassis", "Rhino Armored SUV", 16000, 0.42, 80),
+    "chassis_cyber_flyer": PartMeta("chassis_cyber_flyer", "chassis", "Draco Hover Flyer", 22000, 0.24, 190),
+    "wheel_turbine_01": PartMeta("wheel_turbine_01", "wheel", 'Aero Turbine 20"', 1200, -0.01, 15),
+    "wheel_offroad_01": PartMeta("wheel_offroad_01", "wheel", 'Heavy Knobby 22"', 1500, 0.03, 5),
+    "wheel_blade_02": PartMeta("wheel_blade_02", "wheel", 'SharkFin Forged 21"', 1800, -0.02, 20),
+    "spoiler_wing_sharp_02": PartMeta("spoiler_wing_sharp_02", "spoiler", "Talon Carbon Wing", 1400, 0.02, 95),
+    "spoiler_ducktail_01": PartMeta("spoiler_ducktail_01", "spoiler", "Streamline Ducktail", 850, -0.01, 40),
+    "spoiler_fin_dorsal": PartMeta("spoiler_fin_dorsal", "spoiler", "Predator Dorsal Fin", 1600, 0.01, 75),
+    "light_hawk_led_01": PartMeta("light_hawk_led_01", "headlight", "HawkEye Matrix LED", 900, 0.0, 0),
+    "light_plasma_fang": PartMeta("light_plasma_fang", "headlight", "DragonFang Plasma Bar", 1300, 0.0, 0),
+    "kit_aero_carbon_01": PartMeta("kit_aero_carbon_01", "bodykit", "Carbon Widebody Kit", 3200, -0.02, 65),
+    "kit_heavy_plates_01": PartMeta("kit_heavy_plates_01", "bodykit", "Reinforced Armor Plates", 4100, 0.04, 25),
+}
+
+
+class WeightEngine:
+    """Human-in-the-Loop (HITL) trait-to-vehicle scoring & online weight optimizer."""
+
+    LEARNING_RATE: float = 0.08
+    MIN_WEIGHT: float = -5.0
+    MAX_WEIGHT: float = 5.0
+
+    def __init__(self) -> None:
+        self._next_id = 1
+        self._weights: list[WeightEntry] = []
+        self._seed_defaults()
+
+    def _seed_defaults(self) -> None:
+        seeds = [
+            ("winged", "chassis_fighter_jet", 2.4),
+            ("high_speed", "chassis_aero_coupe", 2.1),
+            ("high_speed", "chassis_fighter_jet", 1.9),
+            ("aquatic", "chassis_aero_coupe", 2.2),
+            ("armored", "chassis_armored_suv", 2.8),
+            ("heavy", "chassis_armored_suv", 2.3),
+            ("mythical", "chassis_cyber_flyer", 2.6),
+            ("predator", "spoiler_wing_sharp_02", 1.8),
+            ("aquatic", "spoiler_fin_dorsal", 2.0),
+            ("agile", "spoiler_ducktail_01", 1.6),
+            ("armored", "kit_heavy_plates_01", 2.5),
+            ("high_speed", "kit_aero_carbon_01", 2.0),
+            ("predator", "light_hawk_led_01", 1.7),
+            ("mythical", "light_plasma_fang", 2.1),
+            ("armored", "wheel_offroad_01", 2.2),
+            ("aquatic", "wheel_blade_02", 2.0),
+            ("high_speed", "wheel_turbine_01", 1.9),
+        ]
+        for trait_key, part_id, weight in seeds:
+            self._weights.append(
+                WeightEntry(
+                    id=self._next_id,
+                    trait_key=trait_key,
+                    part_id=part_id,
+                    weight=weight,
+                    sample_count=10,
+                    is_locked=False,
+                )
+            )
+            self._next_id += 1
+
+    def list_weights(self) -> list[WeightEntry]:
+        return list(self._weights)
+
+    def _find_entry(self, trait_key: str, part_id: str) -> WeightEntry | None:
+        for entry in self._weights:
+            if entry.trait_key == trait_key and entry.part_id == part_id:
+                return entry
+        return None
+
+    def _best_part_for_type(self, part_type: str, traits: list[str]) -> str:
+        candidates = [p.id for p in DEFAULT_PARTS.values() if p.part_type == part_type]
+        best_id = candidates[0]
+        best_score = float("-inf")
+        for part_id in candidates:
+            score = sum(
+                entry.weight
+                for entry in self._weights
+                if entry.part_id == part_id and entry.trait_key in traits
+            )
+            if score > best_score:
+                best_score = score
+                best_id = part_id
+        return best_id
+
+    def recommend(self, traits: list[str], palette: list[str]) -> tuple[VehicleConfig, AeroMetrics, float]:
+        chassis_id = self._best_part_for_type("chassis", traits)
+        wheel_id = self._best_part_for_type("wheel", traits)
+        spoiler_id = self._best_part_for_type("spoiler", traits)
+        headlight_id = self._best_part_for_type("headlight", traits)
+        bodykit_id = self._best_part_for_type("bodykit", traits)
+
+        primary = palette[0] if len(palette) > 0 else "#D4AF37"
+        secondary = palette[1] if len(palette) > 1 else "#1C1C1C"
+
+        config = VehicleConfig(
+            chassis_id=chassis_id,
+            parts=VehiclePartsSelection(
+                wheel=wheel_id,
+                spoiler=spoiler_id,
+                headlight=headlight_id,
+                bodykit=bodykit_id,
+            ),
+            paint=PaintConfig(primary_hex=primary, secondary_hex=secondary),
+            suspension_offset=-0.02 if "high_speed" in traits else 0.02 if "armored" in traits else 0.0,
+        )
+
+        selected_ids = [chassis_id, wheel_id, spoiler_id, headlight_id, bodykit_id]
+        aero = self.compute_aero(selected_ids)
+        price = sum(DEFAULT_PARTS[pid].base_price for pid in selected_ids if pid in DEFAULT_PARTS)
+        return config, aero, price
+
+    def compute_aero(self, part_ids: list[str]) -> AeroMetrics:
+        cd = round(max(0.18, sum(DEFAULT_PARTS[p].drag_delta for p in part_ids if p in DEFAULT_PARTS)), 3)
+        downforce = round(max(0.0, sum(DEFAULT_PARTS[p].downforce_delta for p in part_ids if p in DEFAULT_PARTS)), 1)
+        if cd <= 0.25 and downforce >= 250:
+            grade = "S"
+        elif cd <= 0.30 and downforce >= 180:
+            grade = "A"
+        elif cd <= 0.38:
+            grade = "B"
+        else:
+            grade = "C"
+        return AeroMetrics(drag_coefficient=cd, downforce_newtons=downforce, aero_grade=grade)
+
+    def apply_user_rating(self, traits: list[str], part_ids: list[str], rating: int) -> list[WeightEntry]:
+        """Update unlocked weights using W_new = clip(W_old + lr * delta, -5, 5)."""
+        delta = (rating - 3) / 2.0  # maps 1..5 -> -1.0..+1.0
+        updated: list[WeightEntry] = []
+
+        for trait in traits:
+            for part_id in part_ids:
+                if part_id not in DEFAULT_PARTS:
+                    continue
+                entry = self._find_entry(trait, part_id)
+                if entry is None:
+                    new_w = max(self.MIN_WEIGHT, min(self.MAX_WEIGHT, round(self.LEARNING_RATE * delta, 4)))
+                    entry = WeightEntry(
+                        id=self._next_id,
+                        trait_key=trait,
+                        part_id=part_id,
+                        weight=new_w,
+                        sample_count=1,
+                        is_locked=False,
+                    )
+                    self._next_id += 1
+                    self._weights.append(entry)
+                    updated.append(entry)
+                elif not entry.is_locked:
+                    new_w = entry.weight + self.LEARNING_RATE * delta
+                    entry.weight = round(max(self.MIN_WEIGHT, min(self.MAX_WEIGHT, new_w)), 4)
+                    entry.sample_count += 1
+                    updated.append(entry)
+        return updated
+
+    def admin_update_weight(self, weight_id: int, weight: float | None, is_locked: bool | None) -> WeightEntry | None:
+        for entry in self._weights:
+            if entry.id == weight_id:
+                if weight is not None:
+                    entry.weight = round(max(self.MIN_WEIGHT, min(self.MAX_WEIGHT, weight)), 4)
+                if is_locked is not None:
+                    entry.is_locked = is_locked
+                return entry
+        return None
+
+
+weight_engine = WeightEngine()
