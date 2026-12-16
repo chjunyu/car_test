@@ -13,6 +13,7 @@ import {
   Wrench,
 } from "lucide-react";
 import {
+  BRAND_CAR_MODELS,
   computeAeroAndPrice,
   createOrderApi,
   PART_CATALOG,
@@ -26,9 +27,10 @@ import {
   type SafetyTelemetry,
   type VehicleConfig,
 } from "@/lib/godot-bridge";
+import { Vehicle3DViewer } from "@/components/Vehicle3DViewer";
 
 const DEFAULT_CONFIG: VehicleConfig = {
-  chassis_id: "chassis_fighter_jet",
+  chassis_id: "chassis_porsche_911",
   parts: {
     wheel: "wheel_turbine_01",
     spoiler: "spoiler_wing_sharp_02",
@@ -39,11 +41,11 @@ const DEFAULT_CONFIG: VehicleConfig = {
   paint: {
     primary_hex: "#D4AF37",
     secondary_hex: "#1C1C1C",
-    metallic: 0.82,
-    roughness: 0.25,
+    metallic: 0.85,
+    roughness: 0.22,
     wrap_texture_url: null,
   },
-  suspension_offset: -0.02,
+  suspension_offset: 0.0,
 };
 
 const VEHICLE_WIDTH_M = 1.92;
@@ -70,7 +72,7 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
   const [ratingMsg, setRatingMsg] = useState<string | null>(null);
   const [orderMsg, setOrderMsg] = useState<string | null>(null);
 
-  // Load handoff data from /create or preset
+  // Load handoff data from /create or brand preset
   useEffect(() => {
     const saved = sessionStorage.getItem(`biomorph_build_${buildId}`);
     if (saved) {
@@ -84,38 +86,31 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
         // fallback to preset below
       }
     }
-    if (buildId === "demo-shark") {
-      setCreatureName("Great White Shark");
-      setTraits(["aquatic", "high_speed", "predator"]);
+
+    const brandPresetMap: Record<string, { chassis: string; hex: string; bio: string; traits: string[] }> = {
+      "demo-porsche": { chassis: "chassis_porsche_911", hex: "#D4AF37", bio: "Golden Eagle", traits: ["winged", "high_speed", "predator"] },
+      "demo-eagle": { chassis: "chassis_porsche_911", hex: "#D4AF37", bio: "Golden Eagle", traits: ["winged", "high_speed", "predator"] },
+      "demo-lamborghini": { chassis: "chassis_lamborghini_aventador", hex: "#F59E0B", bio: "Savanna Lion", traits: ["predator", "agile", "high_speed"] },
+      "demo-ferrari": { chassis: "chassis_ferrari_sf90", hex: "#DC2626", bio: "Crimson Dragon", traits: ["mythical", "winged", "predator"] },
+      "demo-dragon": { chassis: "chassis_ferrari_sf90", hex: "#DC2626", bio: "Crimson Dragon", traits: ["mythical", "winged", "predator"] },
+      "demo-mercedes": { chassis: "chassis_mercedes_g63", hex: "#334155", bio: "Armored Rhino", traits: ["armored", "heavy"] },
+      "demo-rhino": { chassis: "chassis_mercedes_g63", hex: "#334155", bio: "Armored Rhino", traits: ["armored", "heavy"] },
+      "demo-tesla": { chassis: "chassis_tesla_cybertruck", hex: "#CBD5E1", bio: "Great White Shark", traits: ["aquatic", "high_speed", "predator"] },
+      "demo-shark": { chassis: "chassis_tesla_cybertruck", hex: "#CBD5E1", bio: "Great White Shark", traits: ["aquatic", "high_speed", "predator"] },
+    };
+
+    const preset = brandPresetMap[buildId];
+    if (preset) {
+      setCreatureName(preset.bio);
+      setTraits(preset.traits);
       setConfig({
         ...DEFAULT_CONFIG,
-        chassis_id: "chassis_aero_coupe",
-        parts: { ...DEFAULT_CONFIG.parts, wheel: "wheel_blade_02", spoiler: "spoiler_fin_dorsal" },
-        paint: { ...DEFAULT_CONFIG.paint, primary_hex: "#38BDF8" },
-      });
-    } else if (buildId === "demo-rhino") {
-      setCreatureName("Armored Rhino");
-      setTraits(["armored", "heavy"]);
-      setConfig({
-        ...DEFAULT_CONFIG,
-        chassis_id: "chassis_armored_suv",
-        parts: { ...DEFAULT_CONFIG.parts, wheel: "wheel_offroad_01", bodykit: "kit_heavy_plates_01" },
-        paint: { ...DEFAULT_CONFIG.paint, primary_hex: "#94A3B8" },
-        suspension_offset: 0.03,
-      });
-    } else if (buildId === "demo-dragon") {
-      setCreatureName("Crimson Dragon");
-      setTraits(["mythical", "winged", "predator"]);
-      setConfig({
-        ...DEFAULT_CONFIG,
-        chassis_id: "chassis_cyber_flyer",
-        parts: { ...DEFAULT_CONFIG.parts, headlight: "light_plasma_fang" },
-        paint: { ...DEFAULT_CONFIG.paint, primary_hex: "#F43F5E" },
+        chassis_id: preset.chassis,
+        paint: { ...DEFAULT_CONFIG.paint, primary_hex: preset.hex },
       });
     }
   }, [buildId]);
 
-  // Subscribe to Godot WebBridge messages
   useEffect(() => {
     return subscribeGodotMessages((msg) => {
       if (msg.type === "GODOT_READY") {
@@ -127,7 +122,6 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
     });
   }, [config]);
 
-  // Sync mode & door params to Godot iframe whenever changed
   useEffect(() => {
     sendToGodot(iframeRef.current, {
       type: "SET_MODE",
@@ -137,7 +131,6 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
 
   const { aero, price } = useMemo(() => computeAeroAndPrice(config), [config]);
 
-  // Mirror Godot's exact door-clearance math for instant HUD telemetry
   const localTelemetry: SafetyTelemetry = useMemo(() => {
     const sideClearance = Math.max(0, (bayWidth - VEHICLE_WIDTH_M) * 0.5);
     const doorProtrusion = DOOR_LENGTH_M * Math.sin((doorAngle * Math.PI) / 180);
@@ -152,6 +145,17 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
   }, [bayWidth, doorAngle]);
 
   const safety = remoteTelemetry && useGodotIframe ? remoteTelemetry : localTelemetry;
+
+  const selectBrandCar = (brandId: string, defaultHex: string, bioMatch: string) => {
+    const next: VehicleConfig = {
+      ...config,
+      chassis_id: brandId,
+      paint: { ...config.paint, primary_hex: defaultHex },
+    };
+    setConfig(next);
+    setCreatureName(bioMatch);
+    sendToGodot(iframeRef.current, { type: "LOAD_BUILD", payload: { vehicle_config: next } });
+  };
 
   const updatePart = (slot: "chassis" | "wheel" | "spoiler" | "headlight" | "bodykit", partId: string) => {
     const next: VehicleConfig =
@@ -229,6 +233,32 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
         </div>
       </div>
 
+      {/* 5-Brand Instant Switcher */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">5 Brand Models:</span>
+        {BRAND_CAR_MODELS.map((brand) => {
+          const active = config.chassis_id === brand.id;
+          return (
+            <button
+              key={brand.id}
+              type="button"
+              onClick={() => selectBrandCar(brand.id, brand.default_hex, brand.bio_match)}
+              className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                active
+                  ? "bg-gold-500/20 text-gold-400 ring-1 ring-gold-500"
+                  : "border border-slate-800 bg-carbon-900 text-slate-300 hover:border-slate-600"
+              }`}
+            >
+              <span
+                className="h-2.5 w-2.5 rounded-full border border-white/30"
+                style={{ backgroundColor: brand.default_hex }}
+              />
+              {brand.brand} {brand.model}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Main Grid: Viewport + Controls */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left/Center 3D Viewport */}
@@ -238,7 +268,7 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
               <div className="flex items-center gap-2">
                 <span
                   className={`h-2 w-2 rounded-full ${
-                    useGodotIframe && godotReady ? "bg-emerald-400" : "bg-amber-400"
+                    useGodotIframe ? (godotReady ? "bg-emerald-400" : "bg-amber-400") : "bg-emerald-400"
                   }`}
                 />
                 <span className="text-slate-300">
@@ -246,7 +276,7 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
                     ? godotReady
                       ? "Godot 4 WebGL2 Engine Connected"
                       : "Loading /godot/index.html (Export Godot Web preset first)"
-                    : "Interactive HUD Simulator (Switch to Godot iframe once exported)"}
+                    : "Real-Time WebGL 3D .glb Engine (5 Brand Models Active)"}
                 </span>
               </div>
               <button
@@ -254,7 +284,7 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
                 onClick={() => setUseGodotIframe((v) => !v)}
                 className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:border-gold-500"
               >
-                {useGodotIframe ? "Switch to HUD Simulator" : "Mount Godot 4 Web iframe"}
+                {useGodotIframe ? "Switch to WebGL .glb Viewer" : "Mount Godot 4 Web iframe"}
               </button>
             </div>
 
@@ -267,107 +297,33 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
                 allow="fullscreen"
               />
             ) : (
-              <div className="relative flex h-[440px] flex-col items-center justify-center bg-gradient-to-b from-carbon-900 via-carbon-950 to-black p-6">
-                {/* Dynamic Mode Visualization */}
-                {mode === "door_safety" ? (
-                  <div className="flex w-full max-w-lg flex-col items-center space-y-5">
-                    <div className="flex items-center gap-6">
-                      {/* Left Parked Reference Car */}
-                      <div className="flex h-44 w-20 items-center justify-center rounded-xl border border-slate-700 bg-slate-800/60 text-[10px] text-slate-400">
-                        Parked Car L
-                      </div>
-
-                      {/* Target BioMorph Vehicle with swinging doors */}
-                      <div className="relative flex h-48 w-24 items-center justify-center rounded-2xl border-2 shadow-xl transition"
-                        style={{
-                          borderColor: safety.is_colliding ? "#ef4444" : config.paint.primary_hex,
-                          backgroundColor: `${config.paint.primary_hex}25`,
-                        }}
-                      >
-                        {/* Left swinging door */}
-                        <div
-                          className="absolute -left-1 top-10 h-16 w-1.5 origin-top rounded bg-white transition-transform"
-                          style={{
-                            transform: `rotate(${doorAngle}deg)`,
-                            backgroundColor: safety.is_colliding ? "#ef4444" : "#34d399",
-                          }}
-                        />
-                        {/* Right swinging door */}
-                        <div
-                          className="absolute -right-1 top-10 h-16 w-1.5 origin-top rounded bg-white transition-transform"
-                          style={{
-                            transform: `rotate(-${doorAngle}deg)`,
-                            backgroundColor: safety.is_colliding ? "#ef4444" : "#34d399",
-                          }}
-                        />
-                        <span className="text-center text-[10px] font-bold text-white">
-                          Your Build
-                          <br />
-                          {doorAngle}°
-                        </span>
-                      </div>
-
-                      {/* Right Parked Reference Car */}
-                      <div className="flex h-44 w-20 items-center justify-center rounded-xl border border-slate-700 bg-slate-800/60 text-[10px] text-slate-400">
-                        Parked Car R
-                      </div>
-                    </div>
-
-                    <div
-                      className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold ${
-                        safety.is_colliding
-                          ? "bg-red-500/20 text-red-300 ring-1 ring-red-500/50"
-                          : "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40"
-                      }`}
-                    >
-                      {safety.is_colliding ? (
-                        <AlertTriangle className="h-4 w-4" />
-                      ) : (
-                        <CheckCircle2 className="h-4 w-4" />
-                      )}
-                      {safety.is_colliding
-                        ? `COLLISION DETECTED! Max safe door angle is ${safety.max_safe_angle}°`
-                        : `Clearance: ${safety.left_gap_cm} cm (Max Safe Angle: ${safety.max_safe_angle}°)`}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col items-center space-y-4 text-center">
-                    <div
-                      className="relative flex h-40 w-72 items-center justify-center rounded-3xl border-2 shadow-2xl transition-all"
-                      style={{
-                        borderColor: config.paint.primary_hex,
-                        background: `radial-gradient(circle at 30% 30%, ${config.paint.primary_hex}55, #0d1118 75%)`,
-                        transform: `translateY(${-config.suspension_offset * 350}px)`,
-                      }}
-                    >
-                      {mode === "wind_tunnel" && (
-                        <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
-                          <div className="h-full w-full animate-pulse bg-gradient-to-r from-cyan-500/20 via-transparent to-red-500/20" />
-                        </div>
-                      )}
-                      <div className="z-10">
-                        <p className="text-xs uppercase tracking-widest text-slate-300">{mode.replace("_", " ")}</p>
-                        <p className="mt-1 text-lg font-extrabold text-white">
-                          {PART_CATALOG.find((p) => p.id === config.chassis_id)?.name}
-                        </p>
-                        <p className="mt-1 text-[11px] text-slate-300">
-                          {PART_CATALOG.find((p) => p.id === config.parts.spoiler)?.name} •{" "}
-                          {PART_CATALOG.find((p) => p.id === config.parts.wheel)?.name}
-                        </p>
-                      </div>
-                    </div>
-                    <p className="max-w-md text-xs text-slate-400">
-                      {mode === "wind_tunnel"
-                        ? `Simulated Airflow Active — Total Drag ${aero.drag_coefficient} Cd, Downforce ${aero.downforce_newtons} N (Grade ${aero.aero_grade}).`
-                        : mode === "drive"
-                          ? "Drive Sim Mode Ready — Export godot-garage/ Web preset to drive VehicleBody3D with WASD."
-                          : "All part/paint changes broadcast live JSON via postMessage to Godot 4 WebBridge."}
-                    </p>
-                  </div>
-                )}
-              </div>
+              <Vehicle3DViewer
+                config={config}
+                mode={mode}
+                bayWidth={bayWidth}
+                doorAngle={doorAngle}
+                isColliding={safety.is_colliding}
+              />
             )}
           </div>
+
+          {mode === "door_safety" && (
+            <div
+              className={`flex items-center justify-between rounded-xl px-4 py-3 text-xs font-semibold ${
+                safety.is_colliding
+                  ? "bg-red-500/20 text-red-300 ring-1 ring-red-500/50"
+                  : "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/40"
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                {safety.is_colliding ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+                {safety.is_colliding
+                  ? `COLLISION DETECTED! Max safe door angle is ${safety.max_safe_angle}°`
+                  : `Safe Clearance: ${safety.left_gap_cm} cm (Max Safe Angle: ${safety.max_safe_angle}°)`}
+              </span>
+              <span className="font-mono">Bay: {bayWidth.toFixed(2)}m • Door: {doorAngle}°</span>
+            </div>
+          )}
 
           {/* Telemetry Strip */}
           <div className="grid grid-cols-3 gap-3">

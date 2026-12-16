@@ -86,7 +86,79 @@ export interface PartCatalogItem {
   downforce_delta: number;
 }
 
+export interface BrandCarMeta {
+  id: string;
+  brand: string;
+  model: string;
+  glb_url: string;
+  default_hex: string;
+  tagline: string;
+  bio_match: string;
+}
+
+export const BRAND_CAR_MODELS: BrandCarMeta[] = [
+  {
+    id: "chassis_porsche_911",
+    brand: "Porsche",
+    model: "911 GT3 RS",
+    glb_url: "/assets/cars/porsche_911_gt3.glb",
+    default_hex: "#D4AF37",
+    tagline: "Fastback Aero Coupe + Swan-Neck GT3 Wing",
+    bio_match: "Golden Eagle",
+  },
+  {
+    id: "chassis_lamborghini_aventador",
+    brand: "Lamborghini",
+    model: "Aventador SVJ",
+    glb_url: "/assets/cars/lamborghini_aventador.glb",
+    default_hex: "#F59E0B",
+    tagline: "Razor-Wedge V12 Supercar Silhouette",
+    bio_match: "Savanna Lion",
+  },
+  {
+    id: "chassis_ferrari_sf90",
+    brand: "Ferrari",
+    model: "SF90 Stradale",
+    glb_url: "/assets/cars/ferrari_sf90.glb",
+    default_hex: "#DC2626",
+    tagline: "Sculpted Mid-Engine Hybrid Hyper-Coupe",
+    bio_match: "Crimson Dragon",
+  },
+  {
+    id: "chassis_mercedes_g63",
+    brand: "Mercedes-AMG",
+    model: "G63 G-Wagon",
+    glb_url: "/assets/cars/mercedes_g63.glb",
+    default_hex: "#334155",
+    tagline: "Boxy Armored Off-Road Luxury SUV + Spare Tire",
+    bio_match: "Armored Rhino",
+  },
+  {
+    id: "chassis_tesla_cybertruck",
+    brand: "Tesla",
+    model: "Cybertruck",
+    glb_url: "/assets/cars/tesla_cybertruck.glb",
+    default_hex: "#CBD5E1",
+    tagline: "Polygonal Stainless Exoskeleton + Full Lightbar",
+    bio_match: "Great White Shark",
+  },
+];
+
+export function resolveChassisGlbUrl(chassisId: string): string {
+  const exact = BRAND_CAR_MODELS.find((b) => b.id === chassisId);
+  if (exact) return exact.glb_url;
+  if (chassisId === "chassis_armored_suv") return "/assets/cars/mercedes_g63.glb";
+  if (chassisId === "chassis_aero_coupe") return "/assets/cars/tesla_cybertruck.glb";
+  if (chassisId === "chassis_cyber_flyer") return "/assets/cars/ferrari_sf90.glb";
+  return "/assets/cars/porsche_911_gt3.glb";
+}
+
 export const PART_CATALOG: PartCatalogItem[] = [
+  { id: "chassis_porsche_911", part_type: "chassis", name: "Porsche 911 GT3 RS", price: 24000, drag_delta: 0.27, downforce_delta: 220 },
+  { id: "chassis_lamborghini_aventador", part_type: "chassis", name: "Lamborghini Aventador SVJ", price: 36000, drag_delta: 0.25, downforce_delta: 250 },
+  { id: "chassis_ferrari_sf90", part_type: "chassis", name: "Ferrari SF90 Stradale", price: 38000, drag_delta: 0.24, downforce_delta: 240 },
+  { id: "chassis_mercedes_g63", part_type: "chassis", name: "Mercedes-AMG G63", price: 28000, drag_delta: 0.44, downforce_delta: 90 },
+  { id: "chassis_tesla_cybertruck", part_type: "chassis", name: "Tesla Cybertruck", price: 26000, drag_delta: 0.34, downforce_delta: 130 },
   { id: "chassis_aero_coupe", part_type: "chassis", name: "Apex Aero Coupe", price: 12000, drag_delta: 0.28, downforce_delta: 120 },
   { id: "chassis_fighter_jet", part_type: "chassis", name: "SkyTalon Fighter Concept", price: 18500, drag_delta: 0.22, downforce_delta: 210 },
   { id: "chassis_armored_suv", part_type: "chassis", name: "Rhino Armored SUV", price: 16000, drag_delta: 0.42, downforce_delta: 80 },

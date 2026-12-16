@@ -18,6 +18,11 @@ class PartMeta:
 
 
 DEFAULT_PARTS: dict[str, PartMeta] = {
+    "chassis_porsche_911": PartMeta("chassis_porsche_911", "chassis", "Porsche 911 GT3 RS", 24000, 0.27, 220),
+    "chassis_lamborghini_aventador": PartMeta("chassis_lamborghini_aventador", "chassis", "Lamborghini Aventador SVJ", 36000, 0.25, 250),
+    "chassis_ferrari_sf90": PartMeta("chassis_ferrari_sf90", "chassis", "Ferrari SF90 Stradale", 38000, 0.24, 240),
+    "chassis_mercedes_g63": PartMeta("chassis_mercedes_g63", "chassis", "Mercedes-AMG G63", 28000, 0.44, 90),
+    "chassis_tesla_cybertruck": PartMeta("chassis_tesla_cybertruck", "chassis", "Tesla Cybertruck", 26000, 0.34, 130),
     "chassis_aero_coupe": PartMeta("chassis_aero_coupe", "chassis", "Apex Aero Coupe", 12000, 0.28, 120),
     "chassis_fighter_jet": PartMeta("chassis_fighter_jet", "chassis", "SkyTalon Fighter Concept", 18500, 0.22, 210),
     "chassis_armored_suv": PartMeta("chassis_armored_suv", "chassis", "Rhino Armored SUV", 16000, 0.42, 80),
