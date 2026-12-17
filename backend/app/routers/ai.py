@@ -7,6 +7,8 @@ from app.models.schemas import (
     AIJobResponse,
     AnalyzeCreatureResponse,
     GenerateConceptRequest,
+    PnPAlignRequest,
+    PnPAlignResponse,
     RateBuildRequest,
     WeightEntry,
 )
@@ -17,6 +19,7 @@ from app.services.ai_pipeline import (
     dispatch_generation_job,
     persist_creature_upload,
 )
+from app.services.skeleton_24 import skeleton_24_service
 from app.services.weight_engine import weight_engine
 
 router = APIRouter(prefix="/ai", tags=["AI Engine"])
@@ -36,6 +39,7 @@ async def analyze_creature(
     creature = analyze_creature_heuristic(filename, content, creature_hint)
     upload_id = persist_creature_upload(user.id, filename, content, file.content_type or "image/png", creature)
     vehicle_config, aero_metrics, price = weight_engine.recommend(creature.traits, creature.palette)
+    anchors_5, skeleton_match = skeleton_24_service.build_five_anchors(creature, content)
     prompt = build_sd_prompt(creature, vehicle_config.chassis_id)
 
     return AnalyzeCreatureResponse(
@@ -45,7 +49,41 @@ async def analyze_creature(
         aero_metrics=aero_metrics,
         generation_prompt=prompt,
         estimated_price=price,
+        anchors_5=anchors_5,
+        skeleton_match=skeleton_match,
     )
+
+
+@router.get("/skeletons")
+async def list_vehicle_skeletons() -> list[dict]:
+    """Return all BioMorph-24 (ApolloCar3D streamlined 24-point) metric XYZ vehicle skeletons."""
+    return skeleton_24_service.list_skeletons()
+
+
+@router.get("/skeletons/{chassis_id}")
+async def get_vehicle_skeleton(chassis_id: str) -> dict:
+    skel = skeleton_24_service.get_skeleton(chassis_id)
+    if not skel:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vehicle skeleton not found")
+    return skel
+
+
+@router.post("/pnp-align", response_model=PnPAlignResponse)
+async def pnp_align_vehicle(
+    payload: PnPAlignRequest,
+    user: AuthUser = Depends(get_current_user),
+) -> PnPAlignResponse:
+    """Solve 2D image keypoints <-> BioMorph-24 metric 3D skeleton alignment (6-DoF PnP)."""
+    try:
+        return skeleton_24_service.solve_pnp_alignment(
+            chassis_id=payload.chassis_id,
+            image_width=payload.image_width,
+            image_height=payload.image_height,
+            keypoints_2d=payload.keypoints_2d,
+            focal_length_px=payload.focal_length_px,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @router.post("/generate-concept", response_model=AIJobResponse)

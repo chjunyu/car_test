@@ -17,6 +17,57 @@ export interface AeroMetrics {
   aero_grade: "S" | "A" | "B" | "C";
 }
 
+export interface Keypoint3D {
+  id: string;
+  name: string;
+  group: "wheels" | "pillars" | "lights" | "mirrors" | "doors" | "mounts";
+  xyz: [number, number, number];
+}
+
+export interface VehicleSkeleton24 {
+  chassis_id: string;
+  slug: string;
+  brand: string;
+  model: string;
+  standard: string;
+  unit: string;
+  metrics: {
+    length_m: number;
+    body_width_m: number;
+    mirror_width_m: number;
+    roof_height_m: number;
+    wheelbase_m: number;
+    track_width_m: number;
+    door_length_m: number;
+    roof_rake_deg: number;
+    aspect_ratio: number;
+    mass_index: number;
+  };
+  keypoints: Keypoint3D[];
+}
+
+export interface CreatureAnchors5 {
+  color_palette: string[];
+  species_name: string;
+  species_category: string;
+  species_confidence: number;
+  morphology: {
+    aspect_ratio: number;
+    contour_sharpness: number;
+    mass_index: number;
+  };
+  modality: string;
+  traits: string[];
+}
+
+export interface SkeletonMatchResult {
+  best_chassis_id: string;
+  similarity_score: number;
+  standard: string;
+  all_scores: Record<string, number>;
+  metrics: Record<string, number>;
+}
+
 export interface AnalyzeCreatureResponse {
   upload_id: string;
   creature: CreatureProfile;
@@ -24,6 +75,14 @@ export interface AnalyzeCreatureResponse {
   aero_metrics: AeroMetrics;
   generation_prompt: string;
   estimated_price: number;
+  anchors_5?: CreatureAnchors5 | null;
+  skeleton_match?: SkeletonMatchResult | null;
+}
+
+export async function fetchAnchors24Catalog(): Promise<Record<string, VehicleSkeleton24>> {
+  const res = await fetch("/assets/cars/anchors_24.json");
+  if (!res.ok) return {};
+  return res.json();
 }
 
 export interface AIJobResponse {

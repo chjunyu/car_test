@@ -56,6 +56,54 @@ class AeroMetrics(BaseModel):
     aero_grade: Literal["S", "A", "B", "C"]
 
 
+class MorphologyAnchor(BaseModel):
+    aspect_ratio: float
+    contour_sharpness: float = Field(ge=0.0, le=1.0)
+    mass_index: float = Field(ge=0.0, le=2.0)
+
+
+class CreatureAnchors5(BaseModel):
+    color_palette: list[str]
+    species_name: str
+    species_category: str
+    species_confidence: float
+    morphology: MorphologyAnchor
+    modality: str = "photorealistic"
+    traits: list[str]
+
+
+class SkeletonMatchResult(BaseModel):
+    best_chassis_id: str
+    similarity_score: float = Field(ge=0.0, le=1.0)
+    standard: str = "BioMorph-24 (ApolloCar3D Subset)"
+    all_scores: dict[str, float] = Field(default_factory=dict)
+    metrics: dict[str, float] = Field(default_factory=dict)
+
+
+class Keypoint2D(BaseModel):
+    keypoint_id: str
+    u: float
+    v: float
+
+
+class PnPAlignRequest(BaseModel):
+    chassis_id: str
+    image_width: int = Field(gt=0, default=1280)
+    image_height: int = Field(gt=0, default=720)
+    focal_length_px: float | None = None
+    keypoints_2d: list[Keypoint2D]
+
+
+class PnPAlignResponse(BaseModel):
+    chassis_id: str
+    solver_used: str
+    matched_keypoints: int
+    translation_m: list[float]
+    rotation_euler_deg: list[float]
+    reprojection_error_px: float
+    mount_anchors: dict[str, list[float]]
+
+
 class AnalyzeCreatureResponse(BaseModel):
     upload_id: str
     creature: CreatureProfile
@@ -63,6 +111,8 @@ class AnalyzeCreatureResponse(BaseModel):
     aero_metrics: AeroMetrics
     generation_prompt: str
     estimated_price: float
+    anchors_5: CreatureAnchors5 | None = None
+    skeleton_match: SkeletonMatchResult | None = None
 
 
 class GenerateConceptRequest(BaseModel):

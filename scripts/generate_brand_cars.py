@@ -535,16 +535,139 @@ CAR_SPECS: dict[str, dict[str, Any]] = {
 }
 
 
+def compute_24_skeleton(slug: str, spec: dict[str, Any]) -> dict[str, Any]:
+    """Compute exact metric BioMorph-24 (ApolloCar3D streamlined 24-point) XYZ keypoints in meters.
+    Right-handed metric frame: +X right, +Y up (ground=0), +Z front.
+    """
+    brand_meta = {
+        "porsche_911_gt3": ("chassis_porsche_911", "Porsche", "911 GT3 RS"),
+        "lamborghini_aventador": ("chassis_lamborghini_aventador", "Lamborghini", "Aventador SVJ"),
+        "ferrari_sf90": ("chassis_ferrari_sf90", "Ferrari", "SF90 Stradale"),
+        "mercedes_g63": ("chassis_mercedes_g63", "Mercedes-AMG", "G63 G-Wagon"),
+        "tesla_cybertruck": ("chassis_tesla_cybertruck", "Tesla", "Cybertruck"),
+    }
+    chassis_id, brand, model = brand_meta[slug]
+
+    wx = spec["wheel_track"]
+    wr = spec["wheel_radius"]
+    zf = spec["wheel_z_front"]
+    zr = spec["wheel_z_rear"]
+    hw = spec["width"] * 0.5
+    front_z = spec["front_z"]
+    rear_z = spec["rear_z"]
+
+    cab = spec["cabin_sections"]
+    # Rear C-pillar (cab[0]), Mid B-pillar (cab[1]), Front A-pillar (cab[-2] or cab[-1])
+    c_sec = cab[0]
+    b_sec = cab[1]
+    a_sec = cab[-2] if len(cab) >= 4 else cab[1]
+
+    door_len = spec.get("door_len", 1.05)
+    door_y = spec["door_y"]
+    door_hinge_z = spec["door_hinge_z"]
+    door_latch_z = round(door_hinge_z - door_len, 3)
+
+    mirror_x = round(hw + 0.14, 3)
+    mirror_y = round(door_y + 0.34, 3)
+    mirror_z = round(door_hinge_z - 0.08, 3)
+
+    hood_z = round(front_z - 0.32, 3)
+    hood_y = round(spec["body_sections"][-2][2] + 0.02, 3)
+    roof_y = round(max(s[2] for s in cab), 3)
+    spoiler_y = round(spec.get("spoiler_y", spec["body_sections"][0][2] + 0.08), 3)
+
+    def r3(x: float, y: float, z: float) -> list[float]:
+        return [round(x, 3), round(y, 3), round(z, 3)]
+
+    keypoints = [
+        # 1. Four Wheel Centers (KP01 - KP04)
+        {"id": "KP01", "name": "wheel_fl_center", "group": "wheels", "xyz": r3(-wx, wr, zf)},
+        {"id": "KP02", "name": "wheel_fr_center", "group": "wheels", "xyz": r3(wx, wr, zf)},
+        {"id": "KP03", "name": "wheel_rl_center", "group": "wheels", "xyz": r3(-wx, wr, zr)},
+        {"id": "KP04", "name": "wheel_rr_center", "group": "wheels", "xyz": r3(wx, wr, zr)},
+        # 2. A/B/C Pillar Tops (KP05 - KP10)
+        {"id": "KP05", "name": "a_pillar_l_top", "group": "pillars", "xyz": r3(-a_sec[4], a_sec[2], a_sec[0])},
+        {"id": "KP06", "name": "a_pillar_r_top", "group": "pillars", "xyz": r3(a_sec[4], a_sec[2], a_sec[0])},
+        {"id": "KP07", "name": "b_pillar_l_top", "group": "pillars", "xyz": r3(-b_sec[4], b_sec[2], b_sec[0])},
+        {"id": "KP08", "name": "b_pillar_r_top", "group": "pillars", "xyz": r3(b_sec[4], b_sec[2], b_sec[0])},
+        {"id": "KP09", "name": "c_pillar_l_top", "group": "pillars", "xyz": r3(-c_sec[4], c_sec[2], c_sec[0])},
+        {"id": "KP10", "name": "c_pillar_r_top", "group": "pillars", "xyz": r3(c_sec[4], c_sec[2], c_sec[0])},
+        # 3. Headlights & Taillights (KP11 - KP14)
+        {"id": "KP11", "name": "headlight_l_center", "group": "lights", "xyz": r3(-spec["width"] * 0.36, spec["headlight_y"], front_z - 0.04)},
+        {"id": "KP12", "name": "headlight_r_center", "group": "lights", "xyz": r3(spec["width"] * 0.36, spec["headlight_y"], front_z - 0.04)},
+        {"id": "KP13", "name": "taillight_l_center", "group": "lights", "xyz": r3(-spec["width"] * 0.34, spec["taillight_y"], rear_z + 0.04)},
+        {"id": "KP14", "name": "taillight_r_center", "group": "lights", "xyz": r3(spec["width"] * 0.34, spec["taillight_y"], rear_z + 0.04)},
+        # 4. Side Mirror Extreme Width Tips (KP15 - KP16)
+        {"id": "KP15", "name": "mirror_l_tip", "group": "mirrors", "xyz": r3(-mirror_x, mirror_y, mirror_z)},
+        {"id": "KP16", "name": "mirror_r_tip", "group": "mirrors", "xyz": r3(mirror_x, mirror_y, mirror_z)},
+        # 5. Door Hinges & Latches (KP17 - KP20)
+        {"id": "KP17", "name": "door_l_hinge", "group": "doors", "xyz": r3(-hw, door_y, door_hinge_z)},
+        {"id": "KP18", "name": "door_l_latch", "group": "doors", "xyz": r3(-hw, door_y, door_latch_z)},
+        {"id": "KP19", "name": "door_r_hinge", "group": "doors", "xyz": r3(hw, door_y, door_hinge_z)},
+        {"id": "KP20", "name": "door_r_latch", "group": "doors", "xyz": r3(hw, door_y, door_latch_z)},
+        # 6. Modular & AI Ornament Mount Anchors (KP21 - KP24)
+        {"id": "KP21", "name": "hood_ornament_mount", "group": "mounts", "xyz": r3(0.0, hood_y, hood_z)},
+        {"id": "KP22", "name": "roof_center", "group": "mounts", "xyz": r3(0.0, roof_y, b_sec[0])},
+        {"id": "KP23", "name": "spoiler_mount_center", "group": "mounts", "xyz": r3(0.0, spoiler_y, rear_z + 0.20)},
+        {"id": "KP24", "name": "front_splitter_center", "group": "mounts", "xyz": r3(0.0, spec["splitter_y"], front_z - 0.05)},
+    ]
+
+    length_m = round(front_z - rear_z, 3)
+    wheelbase_m = round(zf - zr, 3)
+    track_width_m = round(wx * 2.0, 3)
+    mirror_width_m = round(mirror_x * 2.0, 3)
+    dz_ac = max(0.1, abs(a_sec[0] - c_sec[0]))
+    dy_ac = abs(b_sec[2] - c_sec[2])
+    roof_rake_deg = round(math.degrees(math.atan2(dy_ac, dz_ac)), 1)
+    aspect_ratio = round(length_m / max(0.5, roof_y), 2)
+    mass_index = round((roof_y * spec["width"]) / 4.2, 2)
+
+    return {
+        "chassis_id": chassis_id,
+        "slug": slug,
+        "brand": brand,
+        "model": model,
+        "standard": "BioMorph-24 (ApolloCar3D Subset)",
+        "unit": "meters",
+        "metrics": {
+            "length_m": length_m,
+            "body_width_m": round(spec["width"], 3),
+            "mirror_width_m": mirror_width_m,
+            "roof_height_m": roof_y,
+            "wheelbase_m": wheelbase_m,
+            "track_width_m": track_width_m,
+            "door_length_m": round(door_len, 3),
+            "roof_rake_deg": roof_rake_deg,
+            "aspect_ratio": aspect_ratio,
+            "mass_index": mass_index,
+        },
+        "keypoints": keypoints,
+    }
+
+
 def main() -> None:
     web_dir = "/home/antigravity/biomorph-garage/web/public/assets/cars"
     godot_dir = "/home/antigravity/biomorph-garage/godot-garage/assets/cars"
+    backend_data_dir = "/home/antigravity/biomorph-garage/backend/app/data"
+    os.makedirs(backend_data_dir, exist_ok=True)
+
+    skeletons_catalog: dict[str, Any] = {}
+
     for slug, spec in CAR_SPECS.items():
         parts = build_car(spec)
         for out_root in (web_dir, godot_dir):
             out_file = os.path.join(out_root, f"{slug}.glb")
             write_glb(out_file, parts)
+        skel = compute_24_skeleton(slug, spec)
+        skeletons_catalog[skel["chassis_id"]] = skel
         size_kb = os.path.getsize(os.path.join(web_dir, f"{slug}.glb")) / 1024.0
-        print(f"Generated {slug}.glb ({size_kb:.1f} KB)")
+        print(f"Generated {slug}.glb ({size_kb:.1f} KB) + 24 keypoints (aspect={skel['metrics']['aspect_ratio']})")
+
+    for target_dir in (web_dir, godot_dir, backend_data_dir):
+        out_json = os.path.join(target_dir, "anchors_24.json")
+        with open(out_json, "w", encoding="utf-8") as f:
+            json.dump(skeletons_catalog, f, indent=2)
+    print(f"Exported BioMorph-24 anchors_24.json for {len(skeletons_catalog)} vehicles.")
 
 
 if __name__ == "__main__":

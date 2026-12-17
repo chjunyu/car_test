@@ -1,0 +1,1312 @@
+{
+  "chassis_porsche_911": {
+    "chassis_id": "chassis_porsche_911",
+    "slug": "porsche_911_gt3",
+    "brand": "Porsche",
+    "model": "911 GT3 RS",
+    "standard": "BioMorph-24 (ApolloCar3D Subset)",
+    "unit": "meters",
+    "metrics": {
+      "length_m": 4.5,
+      "body_width_m": 1.9,
+      "mirror_width_m": 2.18,
+      "roof_height_m": 1.28,
+      "wheelbase_m": 2.58,
+      "track_width_m": 1.68,
+      "door_length_m": 1.05,
+      "roof_rake_deg": 8.8,
+      "aspect_ratio": 3.52,
+      "mass_index": 0.58
+    },
+    "keypoints": [
+      {
+        "id": "KP01",
+        "name": "wheel_fl_center",
+        "group": "wheels",
+        "xyz": [
+          -0.84,
+          0.35,
+          1.32
+        ]
+      },
+      {
+        "id": "KP02",
+        "name": "wheel_fr_center",
+        "group": "wheels",
+        "xyz": [
+          0.84,
+          0.35,
+          1.32
+        ]
+      },
+      {
+        "id": "KP03",
+        "name": "wheel_rl_center",
+        "group": "wheels",
+        "xyz": [
+          -0.84,
+          0.35,
+          -1.26
+        ]
+      },
+      {
+        "id": "KP04",
+        "name": "wheel_rr_center",
+        "group": "wheels",
+        "xyz": [
+          0.84,
+          0.35,
+          -1.26
+        ]
+      },
+      {
+        "id": "KP05",
+        "name": "a_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.6,
+          1.26,
+          0.35
+        ]
+      },
+      {
+        "id": "KP06",
+        "name": "a_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.6,
+          1.26,
+          0.35
+        ]
+      },
+      {
+        "id": "KP07",
+        "name": "b_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.62,
+          1.28,
+          -0.45
+        ]
+      },
+      {
+        "id": "KP08",
+        "name": "b_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.62,
+          1.28,
+          -0.45
+        ]
+      },
+      {
+        "id": "KP09",
+        "name": "c_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.58,
+          1.0,
+          -1.45
+        ]
+      },
+      {
+        "id": "KP10",
+        "name": "c_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.58,
+          1.0,
+          -1.45
+        ]
+      },
+      {
+        "id": "KP11",
+        "name": "headlight_l_center",
+        "group": "lights",
+        "xyz": [
+          -0.684,
+          0.64,
+          2.21
+        ]
+      },
+      {
+        "id": "KP12",
+        "name": "headlight_r_center",
+        "group": "lights",
+        "xyz": [
+          0.684,
+          0.64,
+          2.21
+        ]
+      },
+      {
+        "id": "KP13",
+        "name": "taillight_l_center",
+        "group": "lights",
+        "xyz": [
+          -0.646,
+          0.76,
+          -2.21
+        ]
+      },
+      {
+        "id": "KP14",
+        "name": "taillight_r_center",
+        "group": "lights",
+        "xyz": [
+          0.646,
+          0.76,
+          -2.21
+        ]
+      },
+      {
+        "id": "KP15",
+        "name": "mirror_l_tip",
+        "group": "mirrors",
+        "xyz": [
+          -1.09,
+          0.94,
+          0.54
+        ]
+      },
+      {
+        "id": "KP16",
+        "name": "mirror_r_tip",
+        "group": "mirrors",
+        "xyz": [
+          1.09,
+          0.94,
+          0.54
+        ]
+      },
+      {
+        "id": "KP17",
+        "name": "door_l_hinge",
+        "group": "doors",
+        "xyz": [
+          -0.95,
+          0.6,
+          0.62
+        ]
+      },
+      {
+        "id": "KP18",
+        "name": "door_l_latch",
+        "group": "doors",
+        "xyz": [
+          -0.95,
+          0.6,
+          -0.43
+        ]
+      },
+      {
+        "id": "KP19",
+        "name": "door_r_hinge",
+        "group": "doors",
+        "xyz": [
+          0.95,
+          0.6,
+          0.62
+        ]
+      },
+      {
+        "id": "KP20",
+        "name": "door_r_latch",
+        "group": "doors",
+        "xyz": [
+          0.95,
+          0.6,
+          -0.43
+        ]
+      },
+      {
+        "id": "KP21",
+        "name": "hood_ornament_mount",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          0.72,
+          1.93
+        ]
+      },
+      {
+        "id": "KP22",
+        "name": "roof_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          1.28,
+          -0.45
+        ]
+      },
+      {
+        "id": "KP23",
+        "name": "spoiler_mount_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          1.24,
+          -2.05
+        ]
+      },
+      {
+        "id": "KP24",
+        "name": "front_splitter_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          0.2,
+          2.2
+        ]
+      }
+    ]
+  },
+  "chassis_lamborghini_aventador": {
+    "chassis_id": "chassis_lamborghini_aventador",
+    "slug": "lamborghini_aventador",
+    "brand": "Lamborghini",
+    "model": "Aventador SVJ",
+    "standard": "BioMorph-24 (ApolloCar3D Subset)",
+    "unit": "meters",
+    "metrics": {
+      "length_m": 4.75,
+      "body_width_m": 2.04,
+      "mirror_width_m": 2.32,
+      "roof_height_m": 1.14,
+      "wheelbase_m": 2.73,
+      "track_width_m": 1.8,
+      "door_length_m": 1.05,
+      "roof_rake_deg": 5.1,
+      "aspect_ratio": 4.17,
+      "mass_index": 0.55
+    },
+    "keypoints": [
+      {
+        "id": "KP01",
+        "name": "wheel_fl_center",
+        "group": "wheels",
+        "xyz": [
+          -0.9,
+          0.35,
+          1.38
+        ]
+      },
+      {
+        "id": "KP02",
+        "name": "wheel_fr_center",
+        "group": "wheels",
+        "xyz": [
+          0.9,
+          0.35,
+          1.38
+        ]
+      },
+      {
+        "id": "KP03",
+        "name": "wheel_rl_center",
+        "group": "wheels",
+        "xyz": [
+          -0.9,
+          0.35,
+          -1.35
+        ]
+      },
+      {
+        "id": "KP04",
+        "name": "wheel_rr_center",
+        "group": "wheels",
+        "xyz": [
+          0.9,
+          0.35,
+          -1.35
+        ]
+      },
+      {
+        "id": "KP05",
+        "name": "a_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.54,
+          1.1,
+          0.55
+        ]
+      },
+      {
+        "id": "KP06",
+        "name": "a_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.54,
+          1.1,
+          0.55
+        ]
+      },
+      {
+        "id": "KP07",
+        "name": "b_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.58,
+          1.14,
+          -0.2
+        ]
+      },
+      {
+        "id": "KP08",
+        "name": "b_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.58,
+          1.14,
+          -0.2
+        ]
+      },
+      {
+        "id": "KP09",
+        "name": "c_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.58,
+          0.98,
+          -1.25
+        ]
+      },
+      {
+        "id": "KP10",
+        "name": "c_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.58,
+          0.98,
+          -1.25
+        ]
+      },
+      {
+        "id": "KP11",
+        "name": "headlight_l_center",
+        "group": "lights",
+        "xyz": [
+          -0.734,
+          0.52,
+          2.36
+        ]
+      },
+      {
+        "id": "KP12",
+        "name": "headlight_r_center",
+        "group": "lights",
+        "xyz": [
+          0.734,
+          0.52,
+          2.36
+        ]
+      },
+      {
+        "id": "KP13",
+        "name": "taillight_l_center",
+        "group": "lights",
+        "xyz": [
+          -0.694,
+          0.72,
+          -2.31
+        ]
+      },
+      {
+        "id": "KP14",
+        "name": "taillight_r_center",
+        "group": "lights",
+        "xyz": [
+          0.694,
+          0.72,
+          -2.31
+        ]
+      },
+      {
+        "id": "KP15",
+        "name": "mirror_l_tip",
+        "group": "mirrors",
+        "xyz": [
+          -1.16,
+          0.86,
+          0.62
+        ]
+      },
+      {
+        "id": "KP16",
+        "name": "mirror_r_tip",
+        "group": "mirrors",
+        "xyz": [
+          1.16,
+          0.86,
+          0.62
+        ]
+      },
+      {
+        "id": "KP17",
+        "name": "door_l_hinge",
+        "group": "doors",
+        "xyz": [
+          -1.02,
+          0.52,
+          0.7
+        ]
+      },
+      {
+        "id": "KP18",
+        "name": "door_l_latch",
+        "group": "doors",
+        "xyz": [
+          -1.02,
+          0.52,
+          -0.35
+        ]
+      },
+      {
+        "id": "KP19",
+        "name": "door_r_hinge",
+        "group": "doors",
+        "xyz": [
+          1.02,
+          0.52,
+          0.7
+        ]
+      },
+      {
+        "id": "KP20",
+        "name": "door_r_latch",
+        "group": "doors",
+        "xyz": [
+          1.02,
+          0.52,
+          -0.35
+        ]
+      },
+      {
+        "id": "KP21",
+        "name": "hood_ornament_mount",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          0.5,
+          2.08
+        ]
+      },
+      {
+        "id": "KP22",
+        "name": "roof_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          1.14,
+          -0.2
+        ]
+      },
+      {
+        "id": "KP23",
+        "name": "spoiler_mount_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          1.12,
+          -2.15
+        ]
+      },
+      {
+        "id": "KP24",
+        "name": "front_splitter_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          0.16,
+          2.35
+        ]
+      }
+    ]
+  },
+  "chassis_ferrari_sf90": {
+    "chassis_id": "chassis_ferrari_sf90",
+    "slug": "ferrari_sf90",
+    "brand": "Ferrari",
+    "model": "SF90 Stradale",
+    "standard": "BioMorph-24 (ApolloCar3D Subset)",
+    "unit": "meters",
+    "metrics": {
+      "length_m": 4.64,
+      "body_width_m": 1.97,
+      "mirror_width_m": 2.25,
+      "roof_height_m": 1.19,
+      "wheelbase_m": 2.65,
+      "track_width_m": 1.74,
+      "door_length_m": 1.05,
+      "roof_rake_deg": 5.9,
+      "aspect_ratio": 3.9,
+      "mass_index": 0.56
+    },
+    "keypoints": [
+      {
+        "id": "KP01",
+        "name": "wheel_fl_center",
+        "group": "wheels",
+        "xyz": [
+          -0.87,
+          0.35,
+          1.35
+        ]
+      },
+      {
+        "id": "KP02",
+        "name": "wheel_fr_center",
+        "group": "wheels",
+        "xyz": [
+          0.87,
+          0.35,
+          1.35
+        ]
+      },
+      {
+        "id": "KP03",
+        "name": "wheel_rl_center",
+        "group": "wheels",
+        "xyz": [
+          -0.87,
+          0.35,
+          -1.3
+        ]
+      },
+      {
+        "id": "KP04",
+        "name": "wheel_rr_center",
+        "group": "wheels",
+        "xyz": [
+          0.87,
+          0.35,
+          -1.3
+        ]
+      },
+      {
+        "id": "KP05",
+        "name": "a_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.54,
+          1.16,
+          0.5
+        ]
+      },
+      {
+        "id": "KP06",
+        "name": "a_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.54,
+          1.16,
+          0.5
+        ]
+      },
+      {
+        "id": "KP07",
+        "name": "b_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.56,
+          1.19,
+          -0.15
+        ]
+      },
+      {
+        "id": "KP08",
+        "name": "b_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.56,
+          1.19,
+          -0.15
+        ]
+      },
+      {
+        "id": "KP09",
+        "name": "c_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.54,
+          1.02,
+          -1.15
+        ]
+      },
+      {
+        "id": "KP10",
+        "name": "c_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.54,
+          1.02,
+          -1.15
+        ]
+      },
+      {
+        "id": "KP11",
+        "name": "headlight_l_center",
+        "group": "lights",
+        "xyz": [
+          -0.709,
+          0.56,
+          2.3
+        ]
+      },
+      {
+        "id": "KP12",
+        "name": "headlight_r_center",
+        "group": "lights",
+        "xyz": [
+          0.709,
+          0.56,
+          2.3
+        ]
+      },
+      {
+        "id": "KP13",
+        "name": "taillight_l_center",
+        "group": "lights",
+        "xyz": [
+          -0.67,
+          0.74,
+          -2.26
+        ]
+      },
+      {
+        "id": "KP14",
+        "name": "taillight_r_center",
+        "group": "lights",
+        "xyz": [
+          0.67,
+          0.74,
+          -2.26
+        ]
+      },
+      {
+        "id": "KP15",
+        "name": "mirror_l_tip",
+        "group": "mirrors",
+        "xyz": [
+          -1.125,
+          0.9,
+          0.58
+        ]
+      },
+      {
+        "id": "KP16",
+        "name": "mirror_r_tip",
+        "group": "mirrors",
+        "xyz": [
+          1.125,
+          0.9,
+          0.58
+        ]
+      },
+      {
+        "id": "KP17",
+        "name": "door_l_hinge",
+        "group": "doors",
+        "xyz": [
+          -0.985,
+          0.56,
+          0.66
+        ]
+      },
+      {
+        "id": "KP18",
+        "name": "door_l_latch",
+        "group": "doors",
+        "xyz": [
+          -0.985,
+          0.56,
+          -0.39
+        ]
+      },
+      {
+        "id": "KP19",
+        "name": "door_r_hinge",
+        "group": "doors",
+        "xyz": [
+          0.985,
+          0.56,
+          0.66
+        ]
+      },
+      {
+        "id": "KP20",
+        "name": "door_r_latch",
+        "group": "doors",
+        "xyz": [
+          0.985,
+          0.56,
+          -0.39
+        ]
+      },
+      {
+        "id": "KP21",
+        "name": "hood_ornament_mount",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          0.58,
+          2.02
+        ]
+      },
+      {
+        "id": "KP22",
+        "name": "roof_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          1.19,
+          -0.15
+        ]
+      },
+      {
+        "id": "KP23",
+        "name": "spoiler_mount_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          0.94,
+          -2.1
+        ]
+      },
+      {
+        "id": "KP24",
+        "name": "front_splitter_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          0.18,
+          2.29
+        ]
+      }
+    ]
+  },
+  "chassis_mercedes_g63": {
+    "chassis_id": "chassis_mercedes_g63",
+    "slug": "mercedes_g63",
+    "brand": "Mercedes-AMG",
+    "model": "G63 G-Wagon",
+    "standard": "BioMorph-24 (ApolloCar3D Subset)",
+    "unit": "meters",
+    "metrics": {
+      "length_m": 4.7,
+      "body_width_m": 1.98,
+      "mirror_width_m": 2.26,
+      "roof_height_m": 1.95,
+      "wheelbase_m": 2.84,
+      "track_width_m": 1.76,
+      "door_length_m": 1.05,
+      "roof_rake_deg": 0.6,
+      "aspect_ratio": 2.41,
+      "mass_index": 0.92
+    },
+    "keypoints": [
+      {
+        "id": "KP01",
+        "name": "wheel_fl_center",
+        "group": "wheels",
+        "xyz": [
+          -0.88,
+          0.44,
+          1.42
+        ]
+      },
+      {
+        "id": "KP02",
+        "name": "wheel_fr_center",
+        "group": "wheels",
+        "xyz": [
+          0.88,
+          0.44,
+          1.42
+        ]
+      },
+      {
+        "id": "KP03",
+        "name": "wheel_rl_center",
+        "group": "wheels",
+        "xyz": [
+          -0.88,
+          0.44,
+          -1.42
+        ]
+      },
+      {
+        "id": "KP04",
+        "name": "wheel_rr_center",
+        "group": "wheels",
+        "xyz": [
+          0.88,
+          0.44,
+          -1.42
+        ]
+      },
+      {
+        "id": "KP05",
+        "name": "a_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.86,
+          1.92,
+          0.68
+        ]
+      },
+      {
+        "id": "KP06",
+        "name": "a_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.86,
+          1.92,
+          0.68
+        ]
+      },
+      {
+        "id": "KP07",
+        "name": "b_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.88,
+          1.95,
+          -0.4
+        ]
+      },
+      {
+        "id": "KP08",
+        "name": "b_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.88,
+          1.95,
+          -0.4
+        ]
+      },
+      {
+        "id": "KP09",
+        "name": "c_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.88,
+          1.92,
+          -2.28
+        ]
+      },
+      {
+        "id": "KP10",
+        "name": "c_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.88,
+          1.92,
+          -2.28
+        ]
+      },
+      {
+        "id": "KP11",
+        "name": "headlight_l_center",
+        "group": "lights",
+        "xyz": [
+          -0.713,
+          0.98,
+          2.31
+        ]
+      },
+      {
+        "id": "KP12",
+        "name": "headlight_r_center",
+        "group": "lights",
+        "xyz": [
+          0.713,
+          0.98,
+          2.31
+        ]
+      },
+      {
+        "id": "KP13",
+        "name": "taillight_l_center",
+        "group": "lights",
+        "xyz": [
+          -0.673,
+          0.92,
+          -2.31
+        ]
+      },
+      {
+        "id": "KP14",
+        "name": "taillight_r_center",
+        "group": "lights",
+        "xyz": [
+          0.673,
+          0.92,
+          -2.31
+        ]
+      },
+      {
+        "id": "KP15",
+        "name": "mirror_l_tip",
+        "group": "mirrors",
+        "xyz": [
+          -1.13,
+          1.22,
+          0.67
+        ]
+      },
+      {
+        "id": "KP16",
+        "name": "mirror_r_tip",
+        "group": "mirrors",
+        "xyz": [
+          1.13,
+          1.22,
+          0.67
+        ]
+      },
+      {
+        "id": "KP17",
+        "name": "door_l_hinge",
+        "group": "doors",
+        "xyz": [
+          -0.99,
+          0.88,
+          0.75
+        ]
+      },
+      {
+        "id": "KP18",
+        "name": "door_l_latch",
+        "group": "doors",
+        "xyz": [
+          -0.99,
+          0.88,
+          -0.3
+        ]
+      },
+      {
+        "id": "KP19",
+        "name": "door_r_hinge",
+        "group": "doors",
+        "xyz": [
+          0.99,
+          0.88,
+          0.75
+        ]
+      },
+      {
+        "id": "KP20",
+        "name": "door_r_latch",
+        "group": "doors",
+        "xyz": [
+          0.99,
+          0.88,
+          -0.3
+        ]
+      },
+      {
+        "id": "KP21",
+        "name": "hood_ornament_mount",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          1.18,
+          2.03
+        ]
+      },
+      {
+        "id": "KP22",
+        "name": "roof_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          1.95,
+          -0.4
+        ]
+      },
+      {
+        "id": "KP23",
+        "name": "spoiler_mount_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          1.32,
+          -2.15
+        ]
+      },
+      {
+        "id": "KP24",
+        "name": "front_splitter_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          0.36,
+          2.3
+        ]
+      }
+    ]
+  },
+  "chassis_tesla_cybertruck": {
+    "chassis_id": "chassis_tesla_cybertruck",
+    "slug": "tesla_cybertruck",
+    "brand": "Tesla",
+    "model": "Cybertruck",
+    "standard": "BioMorph-24 (ApolloCar3D Subset)",
+    "unit": "meters",
+    "metrics": {
+      "length_m": 5.3,
+      "body_width_m": 2.06,
+      "mirror_width_m": 2.34,
+      "roof_height_m": 1.84,
+      "wheelbase_m": 3.23,
+      "track_width_m": 1.82,
+      "door_length_m": 1.05,
+      "roof_rake_deg": 11.5,
+      "aspect_ratio": 2.88,
+      "mass_index": 0.9
+    },
+    "keypoints": [
+      {
+        "id": "KP01",
+        "name": "wheel_fl_center",
+        "group": "wheels",
+        "xyz": [
+          -0.91,
+          0.45,
+          1.65
+        ]
+      },
+      {
+        "id": "KP02",
+        "name": "wheel_fr_center",
+        "group": "wheels",
+        "xyz": [
+          0.91,
+          0.45,
+          1.65
+        ]
+      },
+      {
+        "id": "KP03",
+        "name": "wheel_rl_center",
+        "group": "wheels",
+        "xyz": [
+          -0.91,
+          0.45,
+          -1.58
+        ]
+      },
+      {
+        "id": "KP04",
+        "name": "wheel_rr_center",
+        "group": "wheels",
+        "xyz": [
+          0.91,
+          0.45,
+          -1.58
+        ]
+      },
+      {
+        "id": "KP05",
+        "name": "a_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.74,
+          1.84,
+          -0.1
+        ]
+      },
+      {
+        "id": "KP06",
+        "name": "a_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.74,
+          1.84,
+          -0.1
+        ]
+      },
+      {
+        "id": "KP07",
+        "name": "b_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.74,
+          1.84,
+          -0.1
+        ]
+      },
+      {
+        "id": "KP08",
+        "name": "b_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.74,
+          1.84,
+          -0.1
+        ]
+      },
+      {
+        "id": "KP09",
+        "name": "c_pillar_l_top",
+        "group": "pillars",
+        "xyz": [
+          -0.88,
+          1.34,
+          -2.55
+        ]
+      },
+      {
+        "id": "KP10",
+        "name": "c_pillar_r_top",
+        "group": "pillars",
+        "xyz": [
+          0.88,
+          1.34,
+          -2.55
+        ]
+      },
+      {
+        "id": "KP11",
+        "name": "headlight_l_center",
+        "group": "lights",
+        "xyz": [
+          -0.742,
+          1.02,
+          2.61
+        ]
+      },
+      {
+        "id": "KP12",
+        "name": "headlight_r_center",
+        "group": "lights",
+        "xyz": [
+          0.742,
+          1.02,
+          2.61
+        ]
+      },
+      {
+        "id": "KP13",
+        "name": "taillight_l_center",
+        "group": "lights",
+        "xyz": [
+          -0.7,
+          1.2,
+          -2.61
+        ]
+      },
+      {
+        "id": "KP14",
+        "name": "taillight_r_center",
+        "group": "lights",
+        "xyz": [
+          0.7,
+          1.2,
+          -2.61
+        ]
+      },
+      {
+        "id": "KP15",
+        "name": "mirror_l_tip",
+        "group": "mirrors",
+        "xyz": [
+          -1.17,
+          1.2,
+          0.87
+        ]
+      },
+      {
+        "id": "KP16",
+        "name": "mirror_r_tip",
+        "group": "mirrors",
+        "xyz": [
+          1.17,
+          1.2,
+          0.87
+        ]
+      },
+      {
+        "id": "KP17",
+        "name": "door_l_hinge",
+        "group": "doors",
+        "xyz": [
+          -1.03,
+          0.86,
+          0.95
+        ]
+      },
+      {
+        "id": "KP18",
+        "name": "door_l_latch",
+        "group": "doors",
+        "xyz": [
+          -1.03,
+          0.86,
+          -0.1
+        ]
+      },
+      {
+        "id": "KP19",
+        "name": "door_r_hinge",
+        "group": "doors",
+        "xyz": [
+          1.03,
+          0.86,
+          0.95
+        ]
+      },
+      {
+        "id": "KP20",
+        "name": "door_r_latch",
+        "group": "doors",
+        "xyz": [
+          1.03,
+          0.86,
+          -0.1
+        ]
+      },
+      {
+        "id": "KP21",
+        "name": "hood_ornament_mount",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          1.04,
+          2.33
+        ]
+      },
+      {
+        "id": "KP22",
+        "name": "roof_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          1.84,
+          -0.1
+        ]
+      },
+      {
+        "id": "KP23",
+        "name": "spoiler_mount_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          1.4,
+          -2.45
+        ]
+      },
+      {
+        "id": "KP24",
+        "name": "front_splitter_center",
+        "group": "mounts",
+        "xyz": [
+          0.0,
+          0.38,
+          2.6
+        ]
+      }
+    ]
+  }
+}
