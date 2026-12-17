@@ -42,6 +42,7 @@ import {
   type VehicleConfig,
 } from "@/lib/godot-bridge";
 import { Vehicle3DViewer } from "@/components/Vehicle3DViewer";
+import type { VehicleViewLayer } from "@/lib/vehicle-layers";
 
 const DEFAULT_CONFIG: VehicleConfig = {
   chassis_id: "chassis_porsche_911",
@@ -53,10 +54,10 @@ const DEFAULT_CONFIG: VehicleConfig = {
     ornament_glb_url: null,
   },
   paint: {
-    primary_hex: "#D4AF37",
+    primary_hex: "#F1F5F9",
     secondary_hex: "#1C1C1C",
     metallic: 0.85,
-    roughness: 0.22,
+    roughness: 0.18,
     wrap_texture_url: null,
   },
   suspension_offset: 0.0,
@@ -85,6 +86,7 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
   const [traits, setTraits] = useState<string[]>(["winged", "high_speed", "predator"]);
   const [creatureName, setCreatureName] = useState<string>("Golden Eagle");
   const [mode, setMode] = useState<GodotMode | "detach">("detach");
+  const [viewLayer, setViewLayer] = useState<VehicleViewLayer>("exterior");
   const [useGodotIframe, setUseGodotIframe] = useState(false);
   const [godotReady, setGodotReady] = useState(false);
   const [showSkeleton, setShowSkeleton] = useState(false);
@@ -415,18 +417,47 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
               </div>
             </div>
 
+            {/* 4-Layer Visual Switcher (Exterior / Interior Cutaway / BIW Chassis / Indexed+RBF Shader) */}
+            {!useGodotIframe && (
+              <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-800/80 bg-carbon-900/70 px-4 py-2 text-[11px]">
+                <span className="mr-1 font-semibold text-slate-400">展示层级:</span>
+                {(
+                  [
+                    { id: "exterior", label: "1. 完整外观 (Exterior Showroom)" },
+                    { id: "interior", label: "2. 透视内饰 (Interior Cutaway)" },
+                    { id: "biw_chassis", label: "3. 金属骨架 (BIW Frame)" },
+                    { id: "indexed_shader", label: "4. 零贴图锚点 Shader (Indexed+RBF)" },
+                  ] as const
+                ).map((layer) => (
+                  <button
+                    key={layer.id}
+                    type="button"
+                    onClick={() => setViewLayer(layer.id)}
+                    className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                      viewLayer === layer.id
+                        ? "bg-gold-500 text-carbon-950"
+                        : "bg-slate-800/90 text-slate-300 hover:bg-slate-700"
+                    }`}
+                  >
+                    {layer.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {useGodotIframe ? (
               <iframe
                 ref={iframeRef}
                 src="/godot/index.html"
                 title="BioMorph Godot 4 3D Garage"
-                className="h-[440px] w-full bg-black"
+                className="h-[460px] w-full bg-black"
                 allow="fullscreen"
               />
             ) : (
               <Vehicle3DViewer
                 config={config}
                 mode={mode}
+                viewLayer={viewLayer}
                 bayWidth={bayWidth}
                 doorAngle={doorAngle}
                 isColliding={safety.is_colliding}

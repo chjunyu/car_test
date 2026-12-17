@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { GodotMode, VehicleConfig } from "@/lib/godot-bridge";
 import {
   resolveChassisGlbUrl,
@@ -11,10 +12,17 @@ import {
   type PartOverride,
   type VehicleSkeleton24,
 } from "@/lib/api";
+import {
+  buildBiwChassisGroup,
+  buildIndexedAnchorShaderMesh,
+  buildInteriorGroup,
+  type VehicleViewLayer,
+} from "@/lib/vehicle-layers";
 
 interface Vehicle3DViewerProps {
   config: VehicleConfig;
   mode: GodotMode | "detach";
+  viewLayer: VehicleViewLayer;
   bayWidth: number;
   doorAngle: number;
   isColliding: boolean;
@@ -50,6 +58,7 @@ const SKELETON_EDGES: Array<[string, string]> = [
 export function Vehicle3DViewer({
   config,
   mode,
+  viewLayer,
   bayWidth,
   doorAngle,
   isColliding,
@@ -66,6 +75,10 @@ export function Vehicle3DViewer({
   const [loadingModel, setLoadingModel] = useState(true);
 
   const carGroupRef = useRef<THREE.Group | null>(null);
+  const exteriorRootRef = useRef<THREE.Group | null>(null);
+  const interiorRootRef = useRef<THREE.Group | null>(null);
+  const biwRootRef = useRef<THREE.Group | null>(null);
+  const shaderRootRef = useRef<THREE.Group | null>(null);
   const skeletonGroupRef = useRef<THREE.Group | null>(null);
   const windGroupRef = useRef<THREE.Group | null>(null);
   const safetyGroupRef = useRef<THREE.Group | null>(null);
@@ -84,63 +97,97 @@ export function Vehicle3DViewer({
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#070a10");
-    scene.fog = new THREE.Fog("#070a10", 14, 38);
+    scene.fog = new THREE.Fog("#070a10", 16, 42);
 
     const camera = new THREE.PerspectiveCamera(
-      42,
+      40,
       container.clientWidth / Math.max(1, container.clientHeight),
       0.1,
       100
     );
-    camera.position.set(5.2, 2.7, 5.8);
+    camera.position.set(5.1, 2.4, 5.6);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.15;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
+
+    // Studio IBL Reflection Map (gives real glossy clearcoat showroom reflections!)
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.minDistance = 2.8;
+    controls.minDistance = 2.6;
     controls.maxDistance = 14.0;
     controls.maxPolarAngle = Math.PI * 0.49;
-    controls.target.set(0, 0.8, 0);
+    controls.target.set(0, 0.78, 0);
 
-    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 1.15));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-    keyLight.position.set(6, 10, 7);
+    // Luxury Showroom Lighting
+    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x0f172a, 0.9));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
+    keyLight.position.set(6, 11, 7);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.4);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.1);
     rimLight.position.set(-7, 5, -6);
     scene.add(rimLight);
 
-    const warmFill = new THREE.PointLight(0xd4af37, 1.2, 20);
-    warmFill.position.set(3, 2.5, -5);
-    scene.add(warmFill);
+    // Luxury Circular Showroom Turntable Plinth (inspired by Reference Image 1)
+    const plinth = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.8, 4.0, 0.12, 64),
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.15 })
+    );
+    plinth.position.y = -0.06;
+    scene.add(plinth);
 
+    const plinthRing = new THREE.Mesh(
+      new THREE.RingGeometry(3.82, 3.92, 64),
+      new THREE.MeshBasicMaterial({ color: 0xd4af37, side: THREE.DoubleSide })
+    );
+    plinthRing.rotation.x = -Math.PI / 2;
+    plinthRing.position.y = 0.005;
+    scene.add(plinthRing);
+
+    // Outer dark showroom floor + subtle grid
     const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(15, 48),
-      new THREE.MeshStandardMaterial({ color: 0x0d121c, roughness: 0.38, metalness: 0.4 })
+      new THREE.CircleGeometry(18, 48),
+      new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.42, metalness: 0.35 })
     );
     floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.11;
     scene.add(floor);
 
-    const grid = new THREE.GridHelper(22, 24, 0x334155, 0x1e293b);
-    grid.position.y = 0.01;
-    scene.add(grid);
+    // Overhead Showroom Spotlight Halo
+    const halo = new THREE.Mesh(
+      new THREE.TorusGeometry(4.2, 0.04, 12, 64),
+      new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+    );
+    halo.rotation.x = Math.PI / 2;
+    halo.position.y = 4.6;
+    scene.add(halo);
 
+    // Main Car Assembly Root (rotates together)
     const carGroup = new THREE.Group();
     scene.add(carGroup);
     carGroupRef.current = carGroup;
 
+    const exteriorRoot = new THREE.Group();
+    const interiorRoot = new THREE.Group();
+    const biwRoot = new THREE.Group();
+    const shaderRoot = new THREE.Group();
     const skeletonGroup = new THREE.Group();
-    skeletonGroup.visible = false;
-    carGroup.add(skeletonGroup);
+    carGroup.add(exteriorRoot, interiorRoot, biwRoot, shaderRoot, skeletonGroup);
+
+    exteriorRootRef.current = exteriorRoot;
+    interiorRootRef.current = interiorRoot;
+    biwRootRef.current = biwRoot;
+    shaderRootRef.current = shaderRoot;
     skeletonGroupRef.current = skeletonGroup;
 
     // Wind Tunnel Airflow Ribbons
@@ -148,12 +195,10 @@ export function Vehicle3DViewer({
     windGroup.visible = false;
     const streakGeo = new THREE.BoxGeometry(0.03, 0.03, 1.35);
     for (let i = 0; i < 42; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: i % 3 === 0 ? 0x22d3ee : 0x38bdf8,
-        transparent: true,
-        opacity: 0.78,
-      });
-      const streak = new THREE.Mesh(streakGeo, mat);
+      const streak = new THREE.Mesh(
+        streakGeo,
+        new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0x22d3ee : 0x38bdf8, transparent: true, opacity: 0.78 })
+      );
       streak.position.set(((i % 7) - 3) * 0.42, 0.35 + Math.floor(i / 7) * 0.28, ((i * 1.13) % 8) - 4);
       windGroup.add(streak);
     }
@@ -175,7 +220,7 @@ export function Vehicle3DViewer({
     leftParkedRef.current = leftCar;
     rightParkedRef.current = rightCar;
 
-    // Click-to-select Raycaster on individual detachable meshes
+    // Click-to-select Raycaster
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let downX = 0;
@@ -185,16 +230,14 @@ export function Vehicle3DViewer({
       downX = e.clientX;
       downY = e.clientY;
     };
-
     const onPointerUp = (e: PointerEvent) => {
       if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
-      if (!onSelectPartRef.current) return;
+      if (!onSelectPartRef.current || !exteriorRoot.visible) return;
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-
-      const hits = raycaster.intersectObjects(carGroup.children, true);
+      const hits = raycaster.intersectObjects(exteriorRoot.children, true);
       for (const hit of hits) {
         if (hit.object.name.startsWith("part_") && hit.object.visible) {
           onSelectPartRef.current(hit.object.name);
@@ -202,7 +245,6 @@ export function Vehicle3DViewer({
         }
       }
     };
-
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
 
@@ -216,24 +258,20 @@ export function Vehicle3DViewer({
 
     let rafId = 0;
     const clock = new THREE.Clock();
-
     const animate = () => {
       rafId = requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
-
       if (modeRef.current === "garage") {
-        carGroup.rotation.y += dt * 0.25;
+        carGroup.rotation.y += dt * 0.24;
       } else if (modeRef.current === "door_safety" || modeRef.current === "wind_tunnel") {
         carGroup.rotation.y = THREE.MathUtils.lerp(carGroup.rotation.y, 0, dt * 6);
       }
-
       if (windGroup.visible) {
         for (const child of windGroup.children) {
           child.position.z -= dt * 11.5;
           if (child.position.z < -4.2) child.position.z = 4.2;
         }
       }
-
       controls.update();
       renderer.render(scene, camera);
     };
@@ -245,17 +283,18 @@ export function Vehicle3DViewer({
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       loadedUrlRef.current = "";
+      envTex.dispose();
+      pmrem.dispose();
       controls.dispose();
       renderer.dispose();
     };
   }, []);
 
-  // Load .glb whenever chassis_id changes (StrictMode-safe)
+  // Load 31-part Exterior .glb (StrictMode-safe)
   useEffect(() => {
     const glbUrl = resolveChassisGlbUrl(config.chassis_id);
-    const carGroup = carGroupRef.current;
-    const skelGroup = skeletonGroupRef.current;
-    if (!carGroup) return;
+    const exteriorRoot = exteriorRootRef.current;
+    if (!exteriorRoot) return;
 
     let cancelled = false;
     loadedUrlRef.current = glbUrl;
@@ -265,28 +304,39 @@ export function Vehicle3DViewer({
     loader.load(
       glbUrl,
       (gltf) => {
-        if (cancelled || carGroupRef.current !== carGroup) return;
-        for (const child of [...carGroup.children]) {
-          if (child !== skelGroup) carGroup.remove(child);
-        }
-        // Snapshot each part's base position and original color for clean explode/reset
+        if (cancelled || exteriorRootRef.current !== exteriorRoot) return;
+        while (exteriorRoot.children.length > 0) exteriorRoot.remove(exteriorRoot.children[0]);
+
         gltf.scene.traverse((obj) => {
           obj.userData.basePos = obj.position.clone();
           if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
-            obj.material = obj.material.clone();
-            obj.material.side = THREE.DoubleSide;
-            obj.userData.baseColor = obj.material.color.clone();
-            obj.userData.baseMetalness = obj.material.metalness;
-            obj.userData.baseRoughness = obj.material.roughness;
-            obj.userData.baseEmissive = obj.material.emissive.clone();
-            obj.userData.baseOpacity = obj.material.opacity;
-            obj.userData.baseTransparent = obj.material.transparent;
+            const orig = obj.material;
+            // Upgrade to MeshPhysicalMaterial with clearcoat for showroom paint finish
+            const phys = new THREE.MeshPhysicalMaterial({
+              color: orig.color.clone(),
+              metalness: orig.metalness,
+              roughness: orig.roughness,
+              emissive: orig.emissive.clone(),
+              transparent: orig.transparent,
+              opacity: orig.opacity,
+              clearcoat: obj.name.startsWith("part_wheel") ? 0.0 : 0.85,
+              clearcoatRoughness: 0.1,
+              side: THREE.DoubleSide,
+            });
+            obj.material = phys;
+            obj.userData.baseColor = phys.color.clone();
+            obj.userData.baseMetalness = phys.metalness;
+            obj.userData.baseRoughness = phys.roughness;
+            obj.userData.baseEmissive = phys.emissive.clone();
+            obj.userData.baseOpacity = phys.opacity;
+            obj.userData.baseTransparent = phys.transparent;
           }
         });
-        carGroup.add(gltf.scene);
+        exteriorRoot.add(gltf.scene);
         applyLiveVisuals(
-          carGroup,
+          exteriorRoot,
           config,
+          viewLayer,
           mode === "door_safety" ? doorAngle : 0,
           isColliding,
           showSkeleton,
@@ -312,49 +362,70 @@ export function Vehicle3DViewer({
     };
   }, [config.chassis_id]);
 
-  // Rebuild 24-Point Semantic Skeleton
+  // Rebuild Procedural Interior, BIW Chassis, Indexed+RBF Shader, and 24-Point Skeleton when skeleton/paint changes
   useEffect(() => {
+    const interiorRoot = interiorRootRef.current;
+    const biwRoot = biwRootRef.current;
+    const shaderRoot = shaderRootRef.current;
     const skelGroup = skeletonGroupRef.current;
-    if (!skelGroup) return;
+    if (!interiorRoot || !biwRoot || !shaderRoot || !skelGroup) return;
+
+    while (interiorRoot.children.length > 0) interiorRoot.remove(interiorRoot.children[0]);
+    while (biwRoot.children.length > 0) biwRoot.remove(biwRoot.children[0]);
+    while (shaderRoot.children.length > 0) shaderRoot.remove(shaderRoot.children[0]);
     while (skelGroup.children.length > 0) skelGroup.remove(skelGroup.children[0]);
-    if (!skeleton) return;
 
-    const sphereGeo = new THREE.SphereGeometry(0.065, 14, 14);
-    const kpPosMap = new Map<string, THREE.Vector3>();
-    for (const kp of skeleton.keypoints) {
-      const pos = new THREE.Vector3(kp.xyz[0], kp.xyz[1], kp.xyz[2]);
-      kpPosMap.set(kp.id, pos);
-      const nodeMesh = new THREE.Mesh(
-        sphereGeo,
-        new THREE.MeshBasicMaterial({ color: GROUP_COLORS[kp.group] ?? 0xffffff, depthTest: false })
-      );
-      nodeMesh.position.copy(pos);
-      nodeMesh.renderOrder = 10;
-      skelGroup.add(nodeMesh);
-    }
-    const linePoints: THREE.Vector3[] = [];
-    for (const [a, b] of SKELETON_EDGES) {
-      const pa = kpPosMap.get(a);
-      const pb = kpPosMap.get(b);
-      if (pa && pb) linePoints.push(pa, pb);
-    }
-    if (linePoints.length > 0) {
-      const lines = new THREE.LineSegments(
-        new THREE.BufferGeometry().setFromPoints(linePoints),
-        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, depthTest: false })
-      );
-      lines.renderOrder = 9;
-      skelGroup.add(lines);
-    }
-  }, [skeleton]);
+    interiorRoot.add(buildInteriorGroup(skeleton, config.paint.primary_hex));
+    biwRoot.add(buildBiwChassisGroup(skeleton));
+    shaderRoot.add(buildIndexedAnchorShaderMesh(skeleton, config.paint.primary_hex, config.paint.secondary_hex));
 
-  // Apply live paint, explode view, per-part overrides, selection highlight, wind tunnel, and door collision
+    if (skeleton) {
+      const sphereGeo = new THREE.SphereGeometry(0.06, 14, 14);
+      const kpPosMap = new Map<string, THREE.Vector3>();
+      for (const kp of skeleton.keypoints) {
+        const pos = new THREE.Vector3(kp.xyz[0], kp.xyz[1], kp.xyz[2]);
+        kpPosMap.set(kp.id, pos);
+        const nodeMesh = new THREE.Mesh(
+          sphereGeo,
+          new THREE.MeshBasicMaterial({ color: GROUP_COLORS[kp.group] ?? 0xffffff, depthTest: false })
+        );
+        nodeMesh.position.copy(pos);
+        nodeMesh.renderOrder = 10;
+        skelGroup.add(nodeMesh);
+      }
+      const linePoints: THREE.Vector3[] = [];
+      for (const [a, b] of SKELETON_EDGES) {
+        const pa = kpPosMap.get(a);
+        const pb = kpPosMap.get(b);
+        if (pa && pb) linePoints.push(pa, pb);
+      }
+      if (linePoints.length > 0) {
+        const lines = new THREE.LineSegments(
+          new THREE.BufferGeometry().setFromPoints(linePoints),
+          new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85, depthTest: false })
+        );
+        lines.renderOrder = 9;
+        skelGroup.add(lines);
+      }
+    }
+  }, [skeleton, config.paint.primary_hex, config.paint.secondary_hex]);
+
+  // Apply Layer Visibility + Live Visuals
   useEffect(() => {
     const carGroup = carGroupRef.current;
-    if (carGroup) {
+    const exteriorRoot = exteriorRootRef.current;
+    const interiorRoot = interiorRootRef.current;
+    const biwRoot = biwRootRef.current;
+    const shaderRoot = shaderRootRef.current;
+
+    if (carGroup) carGroup.position.y = config.suspension_offset;
+
+    if (exteriorRoot) {
+      exteriorRoot.visible = viewLayer === "exterior" || viewLayer === "interior";
       applyLiveVisuals(
-        carGroup,
+        exteriorRoot,
         config,
+        viewLayer,
         mode === "door_safety" ? doorAngle : 0,
         isColliding,
         showSkeleton,
@@ -365,7 +436,18 @@ export function Vehicle3DViewer({
         partOverrides
       );
     }
-    if (skeletonGroupRef.current) skeletonGroupRef.current.visible = showSkeleton;
+    if (interiorRoot) {
+      interiorRoot.visible = viewLayer === "interior" || (viewLayer === "exterior" && explodeAmount > 0.15);
+    }
+    if (biwRoot) {
+      biwRoot.visible = viewLayer === "biw_chassis" || viewLayer === "interior";
+    }
+    if (shaderRoot) {
+      shaderRoot.visible = viewLayer === "indexed_shader";
+    }
+    if (skeletonGroupRef.current) {
+      skeletonGroupRef.current.visible = showSkeleton || viewLayer === "indexed_shader";
+    }
     if (windGroupRef.current) windGroupRef.current.visible = mode === "wind_tunnel";
     if (safetyGroupRef.current && leftParkedRef.current && rightParkedRef.current) {
       safetyGroupRef.current.visible = mode === "door_safety";
@@ -379,6 +461,7 @@ export function Vehicle3DViewer({
   }, [
     config,
     mode,
+    viewLayer,
     bayWidth,
     doorAngle,
     isColliding,
@@ -391,14 +474,19 @@ export function Vehicle3DViewer({
   ]);
 
   return (
-    <div className="relative h-[440px] w-full overflow-hidden bg-carbon-950">
+    <div className="relative h-[460px] w-full overflow-hidden bg-carbon-950">
       <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
       {loadingModel && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 text-xs text-gold-400">
-          Loading 31-Part Detachable 3D .glb...
+          Loading 3D Showroom Model...
         </div>
       )}
-      {showSkeleton && (
+      {viewLayer === "indexed_shader" && (
+        <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-cyan-500/40 bg-black/80 px-3 py-1.5 text-[11px] text-cyan-300 backdrop-blur">
+          Indexed BufferGeometry (24 Vertices = 288 Bytes) + GLSL RBF Distance-Field Shader • 0 Textures
+        </div>
+      )}
+      {(showSkeleton || viewLayer === "indexed_shader") && (
         <div className="pointer-events-none absolute right-3 top-3 flex flex-wrap gap-1.5 rounded-lg bg-black/75 px-2.5 py-1.5 text-[10px] backdrop-blur">
           <span className="text-cyan-400">● Wheels</span>
           <span className="text-yellow-400">● A/B/C Pillars</span>
@@ -408,15 +496,16 @@ export function Vehicle3DViewer({
         </div>
       )}
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-black/65 px-2.5 py-1 text-[11px] text-slate-300 backdrop-blur">
-        Drag to orbit • Click any of 31 parts to select & redesign • Scroll to zoom
+        Drag to orbit 360° • Click any of 31 parts to select • Scroll to zoom
       </div>
     </div>
   );
 }
 
 function applyLiveVisuals(
-  carGroup: THREE.Group,
+  exteriorRoot: THREE.Group,
   config: VehicleConfig,
+  viewLayer: VehicleViewLayer,
   doorAngleDeg: number,
   isColliding: boolean,
   xrayMode: boolean,
@@ -426,20 +515,18 @@ function applyLiveVisuals(
   isolateSelected: boolean,
   partOverrides: Record<string, PartOverride>
 ) {
-  carGroup.position.y = config.suspension_offset;
   const bodyPaintColor = new THREE.Color(config.paint.primary_hex);
   const doorRad = (doorAngleDeg * Math.PI) / 180;
   const metaMap = new Map(detachableParts.map((p) => [p.id, p]));
+  const isInteriorCutaway = viewLayer === "interior";
 
-  carGroup.traverse((obj) => {
+  exteriorRoot.traverse((obj) => {
     if (!obj.name.startsWith("part_")) return;
     const meta = metaMap.get(obj.name);
     const override = partOverrides[obj.name];
 
-    // 1. Visibility (Detached vs Attached)
     obj.visible = !override?.detached;
 
-    // 2. Exploded Assembly Position
     const basePos = obj.userData.basePos as THREE.Vector3 | undefined;
     if (basePos && meta) {
       const [ex, ey, ez] = meta.explode_vec;
@@ -450,19 +537,13 @@ function applyLiveVisuals(
       );
     }
 
-    // 3. Door Swing Rotation
-    if (obj.name === "part_door_left") {
-      obj.rotation.y = -doorRad;
-    } else if (obj.name === "part_door_right") {
-      obj.rotation.y = doorRad;
-    }
+    if (obj.name === "part_door_left") obj.rotation.y = -doorRad;
+    else if (obj.name === "part_door_right") obj.rotation.y = doorRad;
 
-    // 4. Material, Color, Selection Highlight & Isolation Ghosting
     if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
       const mat = obj.material;
       const isSelected = selectedPartId === obj.name;
 
-      // Reset to base or global body paint
       if (meta?.paintable) {
         mat.color.copy(bodyPaintColor);
         mat.metalness = config.paint.metallic;
@@ -478,10 +559,7 @@ function applyLiveVisuals(
         mat.emissiveIntensity = 1.0;
       }
 
-      // Apply per-part custom override
-      if (override?.color) {
-        mat.color.set(override.color);
-      }
+      if (override?.color) mat.color.set(override.color);
       if (override?.material === "carbon") {
         mat.color.set(override.color || "#1e293b");
         mat.metalness = 0.55;
@@ -497,26 +575,37 @@ function applyLiveVisuals(
         mat.emissiveIntensity = 1.4;
       }
 
-      // Door collision alert tint
       if ((obj.name === "part_door_left" || obj.name === "part_door_right") && isColliding && doorAngleDeg > 0) {
         mat.color.set("#ef4444");
       }
 
-      // Selection highlight & Isolate dimming
-      if (isSelected) {
+      const keepSolidInCutaway =
+        obj.name === "part_wheels" || obj.name === "part_rims" || obj.name === "part_brake_calipers";
+
+      if (isInteriorCutaway && !keepSolidInCutaway) {
+        // Reference Image 2 crystal-glass cutaway outer shell
+        mat.color.set("#e2e8f0");
+        mat.transparent = true;
+        mat.opacity = 0.18;
+        mat.depthWrite = false;
+      } else if (isSelected && !isInteriorCutaway) {
         mat.emissive.set("#d4af37");
-        mat.emissiveIntensity = 0.45;
+        mat.emissiveIntensity = 0.42;
         mat.transparent = false;
         mat.opacity = 1.0;
+        mat.depthWrite = true;
       } else if (isolateSelected && selectedPartId) {
         mat.transparent = true;
         mat.opacity = 0.14;
+        mat.depthWrite = false;
       } else if (xrayMode && meta?.paintable) {
         mat.transparent = true;
-        mat.opacity = 0.5;
+        mat.opacity = 0.48;
+        mat.depthWrite = false;
       } else {
         mat.transparent = Boolean(obj.userData.baseTransparent);
         mat.opacity = obj.userData.baseOpacity ?? 1.0;
+        mat.depthWrite = !mat.transparent;
       }
     }
   });
