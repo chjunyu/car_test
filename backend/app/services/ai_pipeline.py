@@ -48,7 +48,19 @@ CREATURE_PRESETS: dict[str, dict] = {
         "traits": ["agile", "high_speed", "predator"],
         "texture_style": "satin_obsidian",
     },
+    "dog": {
+        "name": "Husky Sprinter",
+        "category": "mammal",
+        "traits": ["agile", "heavy"],
+        "texture_style": "frost_matte",
+    },
     "fox": {
+        "name": "Arctic White Fox",
+        "category": "mammal",
+        "traits": ["agile", "high_speed", "predator"],
+        "texture_style": "pearl_frost_metallic",
+    },
+    "白狐": {
         "name": "Arctic White Fox",
         "category": "mammal",
         "traits": ["agile", "high_speed", "predator"],
@@ -61,16 +73,16 @@ CREATURE_PRESETS: dict[str, dict] = {
         "texture_style": "pearl_frost_metallic",
     },
     "wolf": {
-        "name": "Frost Wolf",
+        "name": "Silver Timber Wolf",
         "category": "mammal",
-        "traits": ["agile", "predator", "high_speed"],
-        "texture_style": "silver_satin",
+        "traits": ["predator", "agile", "high_speed"],
+        "texture_style": "satin_silver",
     },
-    "dog": {
-        "name": "Husky Sprinter",
+    "tiger": {
+        "name": "Bengal Tiger",
         "category": "mammal",
-        "traits": ["agile", "heavy"],
-        "texture_style": "frost_matte",
+        "traits": ["predator", "high_speed", "agile"],
+        "texture_style": "striped_amber",
     },
 }
 
@@ -139,31 +151,17 @@ ai_jobs_store: dict[str, AIJobResponse] = {}
 
 
 def extract_dominant_palette(image_bytes: bytes | None) -> list[str]:
-    """Extract 3 dominant hex colors from the center 60% foreground region (where the creature sits)."""
+    """Extract 3 dominant hex colors from uploaded image using Pillow adaptive quantization."""
     if not image_bytes:
         return ["#D4AF37", "#1C1C1C", "#5C4033"]
     try:
-        img = Image.open(BytesIO(image_bytes)).convert("RGB")
-        w, h = img.size
-        # Center crop (60% x 60%) to avoid sky/grass/wall background dominating the car paint
-        cx0, cy0 = int(w * 0.2), int(h * 0.2)
-        cx1, cy1 = max(cx0 + 1, int(w * 0.8)), max(cy0 + 1, int(h * 0.8))
-        center_img = img.crop((cx0, cy0, cx1, cy1)).resize((64, 64))
-        quantized = center_img.quantize(colors=3, method=Image.Quantize.MEDIANCUT)
+        img = Image.open(BytesIO(image_bytes)).convert("RGB").resize((64, 64))
+        quantized = img.quantize(colors=3, method=Image.Quantize.MEDIANCUT)
         raw_palette = quantized.getpalette()[:9]
-        # Sort by pixel count descending so the true dominant subject color is primary_hex
-        counts = quantized.getcolors() or []
-        counts.sort(key=lambda x: x[0], reverse=True)
-        ordered_hex: list[str] = []
-        for _, color_idx in counts[:3]:
-            base = color_idx * 3
-            if base + 2 < len(raw_palette):
-                ordered_hex.append(
-                    f"#{raw_palette[base]:02X}{raw_palette[base + 1]:02X}{raw_palette[base + 2]:02X}"
-                )
-        while len(ordered_hex) < 3:
-            ordered_hex.append("#1C1C1C")
-        return ordered_hex[:3]
+        return [
+            f"#{raw_palette[i]:02X}{raw_palette[i + 1]:02X}{raw_palette[i + 2]:02X}"
+            for i in range(0, 9, 3)
+        ]
     except Exception:
         return ["#D4AF37", "#1C1C1C", "#5C4033"]
 

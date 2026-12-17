@@ -10,69 +10,40 @@ import {
   type AnalyzeCreatureResponse,
 } from "@/lib/api";
 
-const QUICK_HINTS = ["fox", "eagle", "shark", "rhino", "dragon", "lion"];
+const QUICK_HINTS = ["fox (白狐)", "eagle", "shark", "rhino", "dragon", "lion"];
 
-async function extractCenterPaletteFromFile(file: File | null): Promise<string[] | null> {
-  if (!file) return null;
-  return new Promise((resolve) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = 48;
-        canvas.height = 48;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          URL.revokeObjectURL(url);
-          resolve(null);
-          return;
-        }
-        // Crop center 60% where the creature subject sits
-        const sx = img.width * 0.2;
-        const sy = img.height * 0.2;
-        const sw = img.width * 0.6;
-        const sh = img.height * 0.6;
-        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 48, 48);
-        const data = ctx.getImageData(0, 0, 48, 48).data;
-        let rSum = 0;
-        let gSum = 0;
-        let bSum = 0;
-        let count = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          if (data[i + 3] < 128) continue;
-          rSum += data[i];
-          gSum += data[i + 1];
-          bSum += data[i + 2];
-          count += 1;
-        }
-        URL.revokeObjectURL(url);
-        if (count === 0) return resolve(null);
-        const r = Math.round(rSum / count);
-        const g = Math.round(gSum / count);
-        const b = Math.round(bSum / count);
-        const toHex = (v: number) => v.toString(16).padStart(2, "0").toUpperCase();
-        const primary = `#${toHex(r)}${toHex(g)}${toHex(b)}`;
-        const secondary = `#${toHex(Math.max(0, r - 45))}${toHex(Math.max(0, g - 45))}${toHex(Math.max(0, b - 45))}`;
-        resolve([primary, secondary, "#1C1C1C"]);
-      } catch {
-        URL.revokeObjectURL(url);
-        resolve(null);
-      }
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(null);
-    };
-    img.src = url;
-  });
+async function sampleImageDominantHex(file: File | null): Promise<string[]> {
+  if (!file) return ["#F1F5F9", "#CBD5E1", "#334155"];
+  try {
+    const bmp = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    canvas.width = 48;
+    canvas.height = 48;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return ["#F1F5F9", "#CBD5E1", "#334155"];
+    ctx.drawImage(bmp, 0, 0, 48, 48);
+    // Focus on center 60% where the creature usually is (reduces background bias)
+    const imgData = ctx.getImageData(10, 10, 28, 28).data;
+    let r = 0, g = 0, b = 0, count = 0;
+    for (let i = 0; i < imgData.length; i += 4) {
+      r += imgData[i];
+      g += imgData[i + 1];
+      b += imgData[i + 2];
+      count++;
+    }
+    const toHex = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+    const primary = `#${toHex(r / count)}${toHex(g / count)}${toHex(b / count)}`.toUpperCase();
+    return [primary, "#1E293B", "#94A3B8"];
+  } catch {
+    return ["#F1F5F9", "#1E293B", "#94A3B8"];
+  }
 }
 
 export default function CreatePage() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [hint, setHint] = useState<string>("fox");
+  const [hint, setHint] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [genLoading, setGenLoading] = useState(false);
   const [result, setResult] = useState<AnalyzeCreatureResponse | null>(null);
@@ -85,9 +56,6 @@ export default function CreatePage() {
     setConceptJob(null);
     if (selected) {
       setPreviewUrl(URL.createObjectURL(selected));
-      // Infer hint from filename instead of keeping unrelated preset
-      const base = selected.name.replace(/\.[^/.]+$/, "");
-      if (base) setHint(base);
     } else {
       setPreviewUrl(null);
     }
@@ -96,7 +64,7 @@ export default function CreatePage() {
   const runAnalysis = async () => {
     setLoading(true);
     setNotice(null);
-    const extractedPalette = await extractCenterPaletteFromFile(file);
+    const activeHint = hint.trim() || (file ? file.name : "fox");
     try {
       let uploadFile = file;
       if (!uploadFile) {
@@ -105,12 +73,13 @@ export default function CreatePage() {
         canvas.height = 64;
         const ctx = canvas.getContext("2d");
         if (ctx) {
+          const lower = activeHint.toLowerCase();
           ctx.fillStyle =
-            hint.includes("fox") || hint.includes("狐")
-              ? "#F4F7FA"
-              : hint.includes("shark")
+            lower.includes("fox") || lower.includes("白")
+              ? "#F1F5F9"
+              : lower.includes("shark")
                 ? "#38bdf8"
-                : hint.includes("dragon")
+                : lower.includes("dragon")
                   ? "#f43f5e"
                   : "#d4af37";
           ctx.fillRect(0, 0, 64, 64);
@@ -118,78 +87,86 @@ export default function CreatePage() {
         const blob = await new Promise<Blob>((resolve) =>
           canvas.toBlob((b) => resolve(b || new Blob()), "image/png")
         );
-        uploadFile = new File([blob], `${hint || "creature"}.png`, { type: "image/png" });
+        uploadFile = new File([blob], `${activeHint}.png`, { type: "image/png" });
       }
 
-      const data = await analyzeCreatureApi(uploadFile, hint);
+      const data = await analyzeCreatureApi(uploadFile, activeHint);
       setResult(data);
     } catch {
-      const h = hint.toLowerCase();
-      const isFox = h.includes("fox") || h.includes("狐") || h.includes("白");
-      const palette =
-        extractedPalette ??
-        (isFox
-          ? ["#F4F7FA", "#CBD5E1", "#1E293B"]
-          : h.includes("shark")
+      const lower = activeHint.toLowerCase();
+      const sampledPalette = file
+        ? await sampleImageDominantHex(file)
+        : lower.includes("fox") || lower.includes("白")
+          ? ["#F1F5F9", "#CBD5E1", "#1E293B"]
+          : lower.includes("shark")
             ? ["#38BDF8", "#0F172A", "#94A3B8"]
-            : h.includes("dragon")
+            : lower.includes("dragon")
               ? ["#F43F5E", "#18181B", "#F59E0B"]
-              : ["#D4AF37", "#1C1C1C", "#5C4033"]);
+              : ["#D4AF37", "#1C1C1C", "#5C4033"];
 
+      const isFox = lower.includes("fox") || lower.includes("狐") || lower.includes("白");
       const fallback: AnalyzeCreatureResponse = {
         upload_id: `upl_local_${Date.now().toString(36)}`,
         creature: {
-          name: isFox ? "Arctic White Fox" : h.includes("shark") ? "Great White Shark" : h.includes("rhino") ? "Armored Rhino" : h.includes("dragon") ? "Crimson Dragon" : "Golden Eagle",
-          category: h.includes("shark") ? "fish" : h.includes("dragon") ? "fantasy" : isFox || h.includes("rhino") ? "mammal" : "bird",
+          name: isFox
+            ? "Arctic White Fox"
+            : lower.includes("shark")
+              ? "Great White Shark"
+              : lower.includes("rhino")
+                ? "Armored Rhino"
+                : lower.includes("dragon")
+                  ? "Crimson Dragon"
+                  : "Golden Eagle",
+          category: lower.includes("shark") ? "fish" : lower.includes("dragon") ? "fantasy" : isFox || lower.includes("rhino") ? "mammal" : "bird",
           confidence: 0.94,
           traits: isFox
             ? ["agile", "high_speed", "predator"]
-            : h.includes("shark")
+            : lower.includes("shark")
               ? ["aquatic", "high_speed", "predator"]
-              : h.includes("rhino")
+              : lower.includes("rhino")
                 ? ["armored", "heavy"]
-                : h.includes("dragon")
+                : lower.includes("dragon")
                   ? ["mythical", "winged", "predator"]
                   : ["winged", "high_speed", "predator"],
-          palette,
+          palette: sampledPalette,
           texture_style: isFox ? "pearl_frost_metallic" : "metallic_bio",
         },
         vehicle_config: {
           chassis_id: isFox
             ? "chassis_porsche_911"
-            : h.includes("shark")
+            : lower.includes("shark")
               ? "chassis_tesla_cybertruck"
-              : h.includes("rhino")
+              : lower.includes("rhino")
                 ? "chassis_mercedes_g63"
-                : h.includes("dragon")
+                : lower.includes("dragon")
                   ? "chassis_ferrari_sf90"
                   : "chassis_lamborghini_aventador",
           parts: {
-            wheel: h.includes("rhino") ? "wheel_offroad_01" : h.includes("shark") ? "wheel_blade_02" : "wheel_turbine_01",
-            spoiler: h.includes("shark") ? "spoiler_fin_dorsal" : "spoiler_wing_sharp_02",
-            headlight: h.includes("dragon") ? "light_plasma_fang" : "light_hawk_led_01",
-            bodykit: h.includes("rhino") ? "kit_heavy_plates_01" : "kit_aero_carbon_01",
+            wheel: lower.includes("rhino") ? "wheel_offroad_01" : lower.includes("shark") ? "wheel_blade_02" : "wheel_turbine_01",
+            spoiler: lower.includes("shark") ? "spoiler_fin_dorsal" : "spoiler_wing_sharp_02",
+            headlight: lower.includes("dragon") ? "light_plasma_fang" : "light_hawk_led_01",
+            bodykit: lower.includes("rhino") ? "kit_heavy_plates_01" : "kit_aero_carbon_01",
             ornament_glb_url: null,
           },
           paint: {
-            primary_hex: palette[0],
-            secondary_hex: palette[1],
+            primary_hex: sampledPalette[0],
+            secondary_hex: sampledPalette[1],
             metallic: 0.82,
             roughness: 0.22,
             wrap_texture_url: null,
           },
-          suspension_offset: h.includes("rhino") ? 0.02 : -0.02,
+          suspension_offset: lower.includes("rhino") ? 0.02 : -0.02,
         },
         aero_metrics: {
-          drag_coefficient: h.includes("rhino") ? 0.44 : 0.25,
-          downforce_newtons: h.includes("rhino") ? 130 : 350,
-          aero_grade: h.includes("rhino") ? "C" : "S",
+          drag_coefficient: lower.includes("rhino") ? 0.44 : 0.25,
+          downforce_newtons: lower.includes("rhino") ? 130 : 385,
+          aero_grade: lower.includes("rhino") ? "C" : "S",
         },
-        generation_prompt: `futuristic bio-vehicle inspired by ${hint}, primary color ${palette[0]}, automotive studio lighting, 8k`,
-        estimated_price: h.includes("dragon") ? 38000 : 28600,
+        generation_prompt: `futuristic bio-vehicle inspired by ${activeHint}, primary paint ${sampledPalette[0]}, automotive studio lighting, 8k`,
+        estimated_price: 30700,
       };
       setResult(fallback);
-      setNotice("FastAPI backend offline — extracted real dominant color from your photo in browser demo mode.");
+      setNotice("FastAPI backend offline — sampled real color from your uploaded image in local demo mode.");
     } finally {
       setLoading(false);
     }

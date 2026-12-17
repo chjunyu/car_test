@@ -64,8 +64,6 @@ export function Vehicle3DViewer({
 }: Vehicle3DViewerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [loadingModel, setLoadingModel] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [sceneReadyCount, setSceneReadyCount] = useState(0);
 
   const carGroupRef = useRef<THREE.Group | null>(null);
   const skeletonGroupRef = useRef<THREE.Group | null>(null);
@@ -112,8 +110,8 @@ export function Vehicle3DViewer({
     controls.maxPolarAngle = Math.PI * 0.49;
     controls.target.set(0, 0.8, 0);
 
-    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 1.35));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x0f172a, 1.15));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
     keyLight.position.set(6, 10, 7);
     scene.add(keyLight);
 
@@ -144,10 +142,6 @@ export function Vehicle3DViewer({
     skeletonGroup.visible = false;
     carGroup.add(skeletonGroup);
     skeletonGroupRef.current = skeletonGroup;
-
-    // Signal that fresh carGroup/skeletonGroup are mounted (handles React 19 Strict Mode cleanly)
-    loadedUrlRef.current = "";
-    setSceneReadyCount((c) => c + 1);
 
     // Wind Tunnel Airflow Ribbons
     const windGroup = new THREE.Group();
@@ -181,6 +175,7 @@ export function Vehicle3DViewer({
     leftParkedRef.current = leftCar;
     rightParkedRef.current = rightCar;
 
+    // Click-to-select Raycaster on individual detachable meshes
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let downX = 0;
@@ -245,36 +240,36 @@ export function Vehicle3DViewer({
     animate();
 
     return () => {
-      loadedUrlRef.current = "";
       cancelAnimationFrame(rafId);
       window.removeEventListener("resize", handleResize);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      loadedUrlRef.current = "";
       controls.dispose();
       renderer.dispose();
     };
   }, []);
 
-  // Load .glb whenever chassis_id or mounted scene changes
+  // Load .glb whenever chassis_id changes (StrictMode-safe)
   useEffect(() => {
     const glbUrl = resolveChassisGlbUrl(config.chassis_id);
     const carGroup = carGroupRef.current;
     const skelGroup = skeletonGroupRef.current;
-    if (!carGroup || sceneReadyCount === 0 || loadedUrlRef.current === glbUrl) return;
+    if (!carGroup) return;
 
     let cancelled = false;
     loadedUrlRef.current = glbUrl;
     setLoadingModel(true);
-    setLoadError(null);
 
     const loader = new GLTFLoader();
     loader.load(
       glbUrl,
       (gltf) => {
-        if (cancelled) return;
+        if (cancelled || carGroupRef.current !== carGroup) return;
         for (const child of [...carGroup.children]) {
           if (child !== skelGroup) carGroup.remove(child);
         }
+        // Snapshot each part's base position and original color for clean explode/reset
         gltf.scene.traverse((obj) => {
           obj.userData.basePos = obj.position.clone();
           if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
@@ -305,17 +300,17 @@ export function Vehicle3DViewer({
       },
       undefined,
       (err) => {
-        if (cancelled) return;
-        loadedUrlRef.current = "";
-        setLoadError(`Failed to load ${glbUrl}: ${String(err)}`);
-        setLoadingModel(false);
+        if (!cancelled) {
+          console.error("GLTFLoader error:", glbUrl, err);
+          setLoadingModel(false);
+        }
       }
     );
 
     return () => {
       cancelled = true;
     };
-  }, [config.chassis_id, sceneReadyCount]);
+  }, [config.chassis_id]);
 
   // Rebuild 24-Point Semantic Skeleton
   useEffect(() => {
@@ -351,7 +346,7 @@ export function Vehicle3DViewer({
       lines.renderOrder = 9;
       skelGroup.add(lines);
     }
-  }, [skeleton, sceneReadyCount]);
+  }, [skeleton]);
 
   // Apply live paint, explode view, per-part overrides, selection highlight, wind tunnel, and door collision
   useEffect(() => {
@@ -393,7 +388,6 @@ export function Vehicle3DViewer({
     selectedPartId,
     isolateSelected,
     partOverrides,
-    sceneReadyCount,
   ]);
 
   return (
@@ -402,11 +396,6 @@ export function Vehicle3DViewer({
       {loadingModel && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 text-xs text-gold-400">
           Loading 31-Part Detachable 3D .glb...
-        </div>
-      )}
-      {loadError && (
-        <div className="absolute inset-x-4 top-12 rounded-lg border border-red-500/40 bg-red-950/90 px-3 py-2 text-xs text-red-200">
-          {loadError}
         </div>
       )}
       {showSkeleton && (

@@ -813,15 +813,18 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
           </div>
 
           {/* Order CTA */}
-          <div className="glass-panel space-y-3 rounded-2xl p-5">
+          <div className="glass-panel space-y-2 rounded-2xl p-5">
             <button
               type="button"
               onClick={handleSubmitOrder}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold-500 py-3 text-sm font-semibold text-carbon-950 transition hover:bg-gold-400"
             >
               <ShoppingBag className="h-4 w-4" />
-              Request Custom Quote (${price.toLocaleString()})
+              Request Custom Quote (Est. ${price.toLocaleString()})
             </button>
+            <p className="text-center text-[11px] text-slate-500">
+              * 模拟改装预估价（用于测试 Staff 报价流程，非真实扣款）
+            </p>
             {orderMsg && <p className="text-xs text-cyan-300">{orderMsg}</p>}
           </div>
         </div>
