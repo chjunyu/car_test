@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 
 from app.core.security import AuthUser, get_current_user
@@ -10,6 +12,8 @@ from app.models.schemas import (
     PnPAlignRequest,
     PnPAlignResponse,
     RateBuildRequest,
+    RedesignPartRequest,
+    RedesignPartResponse,
     WeightEntry,
 )
 from app.services.ai_pipeline import (
@@ -23,6 +27,70 @@ from app.services.skeleton_24 import skeleton_24_service
 from app.services.weight_engine import weight_engine
 
 router = APIRouter(prefix="/ai", tags=["AI Engine"])
+DETACHABLE_PARTS_PATH = Path(__file__).resolve().parent.parent / "data" / "detachable_parts.json"
+
+
+def _load_detachable_parts() -> list[dict]:
+    if DETACHABLE_PARTS_PATH.exists():
+        with open(DETACHABLE_PARTS_PATH, "r", encoding="utf-8") as f:
+            return json.load(f)
+    return []
+
+
+@router.get("/detachable-parts")
+async def list_detachable_parts() -> list[dict]:
+    """Return the 31 detachable vehicle components grouped across 4 zones."""
+    return _load_detachable_parts()
+
+
+@router.post("/redesign-part", response_model=RedesignPartResponse)
+async def redesign_single_part(
+    payload: RedesignPartRequest,
+    user: AuthUser = Depends(get_current_user),
+) -> RedesignPartResponse:
+    """Detach and individually redesign a single vehicle component via AI prompt."""
+    parts = _load_detachable_parts()
+    part = next((p for p in parts if p["id"] == payload.part_id), None)
+    if not part:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown detachable part: {payload.part_id}")
+
+    text = payload.prompt.lower()
+    if any(k in text for k in ("carbon", "碳纤维", "kevlar", "aero")):
+        mat, hex_c, met, rough = "carbon", "#1E293B", 0.55, 0.32
+    elif any(k in text for k in ("neon", "glow", "plasma", "发光", "激光", "cyber")):
+        mat, hex_c, met, rough = "emissive", "#22D3EE", 0.2, 0.15
+    elif any(k in text for k in ("chrome", "gold", "silver", "钛", "镀铬", "金")):
+        mat, hex_c, met, rough = "chrome", "#D4AF37" if ("gold" in text or "金" in text) else "#E2E8F0", 0.96, 0.12
+    elif any(k in text for k in ("matte", "armor", "哑光", "装甲", "磨砂")):
+        mat, hex_c, met, rough = "matte", "#334155", 0.18, 0.78
+    elif any(k in text for k in ("red", "dragon", "红", "龙", "火")):
+        mat, hex_c, met, rough = "paint", "#DC2626", 0.86, 0.20
+    elif any(k in text for k in ("blue", "shark", "蓝", "鲨")):
+        mat, hex_c, met, rough = "paint", "#0EA5E9", 0.84, 0.22
+    else:
+        mat, hex_c, met, rough = "paint", "#D4AF37", 0.85, 0.22
+
+    job = dispatch_generation_job(
+        user_id=user.id,
+        creature_name=payload.creature_name,
+        prompt=f"isolated automotive {part['label_en']} redesigned as {payload.prompt}, 3D studio asset",
+        job_type="ornament_3d",
+    )
+
+    return RedesignPartResponse(
+        part_id=part["id"],
+        label_zh=part["label_zh"],
+        label_en=part["label_en"],
+        zone=part["zone"],
+        anchor_kp=part["anchor_kp"],
+        suggested_hex=hex_c,
+        suggested_material=mat,  # type: ignore[arg-type]
+        metallic=met,
+        roughness=rough,
+        ai_job_id=job.id,
+        route_used=job.route_used,
+        design_summary=f"Redesigned {part['label_zh']} ({part['label_en']}) using {mat} finish anchored at {part['anchor_kp']}.",
+    )
 
 
 @router.post("/analyze-creature", response_model=AnalyzeCreatureResponse)

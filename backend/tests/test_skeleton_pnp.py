@@ -41,3 +41,27 @@ def test_pnp_alignment_with_four_wheel_and_pillar_keypoints() -> None:
     assert len(body["translation_m"]) == 3
     assert "hood_ornament_mount" in body["mount_anchors"]
     assert "spoiler_mount_center" in body["mount_anchors"]
+
+
+def test_detachable_parts_and_single_part_redesign() -> None:
+    parts_res = client.get("/api/v1/ai/detachable-parts")
+    assert parts_res.status_code == 200
+    parts = parts_res.json()
+    assert len(parts) == 31
+    zones = {p["zone"] for p in parts}
+    assert zones == {"front", "side", "rear", "roof_underbody"}
+
+    redesign = client.post(
+        "/api/v1/ai/redesign-part",
+        json={
+            "chassis_id": "chassis_porsche_911",
+            "part_id": "part_hood",
+            "prompt": "dragon scale carbon fiber vented hood",
+            "creature_name": "Crimson Dragon",
+        },
+    )
+    assert redesign.status_code == 200
+    rb = redesign.json()
+    assert rb["part_id"] == "part_hood"
+    assert rb["suggested_material"] == "carbon"
+    assert rb["anchor_kp"] == "KP21"

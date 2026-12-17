@@ -104,6 +104,28 @@ class PnPAlignResponse(BaseModel):
     mount_anchors: dict[str, list[float]]
 
 
+class RedesignPartRequest(BaseModel):
+    chassis_id: str
+    part_id: str
+    prompt: str
+    creature_name: str = "Golden Eagle"
+
+
+class RedesignPartResponse(BaseModel):
+    part_id: str
+    label_zh: str
+    label_en: str
+    zone: str
+    anchor_kp: str
+    suggested_hex: str
+    suggested_material: Literal["paint", "carbon", "matte", "chrome", "emissive"]
+    metallic: float
+    roughness: float
+    ai_job_id: str
+    route_used: str
+    design_summary: str
+
+
 class AnalyzeCreatureResponse(BaseModel):
     upload_id: str
     creature: CreatureProfile

@@ -85,6 +85,67 @@ export async function fetchAnchors24Catalog(): Promise<Record<string, VehicleSke
   return res.json();
 }
 
+export type PartZone = "front" | "side" | "rear" | "roof_underbody";
+export type PartMaterialPreset = "paint" | "carbon" | "matte" | "chrome" | "emissive";
+
+export interface DetachablePartMeta {
+  id: string;
+  zone: PartZone;
+  label_zh: string;
+  label_en: string;
+  explode_vec: [number, number, number];
+  anchor_kp: string;
+  paintable: boolean;
+}
+
+export interface PartOverride {
+  color?: string;
+  material?: PartMaterialPreset;
+  detached?: boolean;
+  aiNote?: string;
+}
+
+export interface RedesignPartResponse {
+  part_id: string;
+  label_zh: string;
+  label_en: string;
+  zone: string;
+  anchor_kp: string;
+  suggested_hex: string;
+  suggested_material: PartMaterialPreset;
+  metallic: number;
+  roughness: number;
+  ai_job_id: string;
+  route_used: string;
+  design_summary: string;
+}
+
+export async function fetchDetachableParts(): Promise<DetachablePartMeta[]> {
+  const res = await fetch("/assets/cars/detachable_parts.json");
+  if (!res.ok) return [];
+  return res.json();
+}
+
+export async function redesignPartApi(
+  chassisId: string,
+  partId: string,
+  prompt: string,
+  creatureName: string
+): Promise<RedesignPartResponse> {
+  const res = await fetch(`${API_BASE}/ai/redesign-part`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chassis_id: chassisId,
+      part_id: partId,
+      prompt,
+      creature_name: creatureName,
+    }),
+  });
+  if (!res.ok) throw new Error(`Redesign part failed: ${res.status}`);
+  return res.json();
+}
+
 export interface AIJobResponse {
   id: string;
   job_type: string;
