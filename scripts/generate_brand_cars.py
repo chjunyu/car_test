@@ -249,7 +249,11 @@ def build_detachable_car(spec: dict[str, Any]) -> list[dict[str, Any]]:
 
     # --- 1. FRONT END ---
     hood = MeshBuilder()
-    hood.add_lofted_profile(spec["body_sections"][-3:])
+    hood_sections = [
+        (z, max(yb + 0.12, yt - 0.14), yt + 0.032, wb * 0.78, wt * 0.80)
+        for (z, yb, yt, wb, wt) in spec["body_sections"][-3:]
+    ]
+    hood.add_lofted_profile(hood_sections)
 
     grille = MeshBuilder()
     grille.add_box(0.0, spec["headlight_y"] - 0.08, fz + 0.01, w * 0.44, 0.24, 0.08)

@@ -220,42 +220,91 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
     }));
   };
 
-  const handleAiRedesignPart = async () => {
-    if (!selectedPartId || !redesignPrompt.trim()) return;
+  const handleAiRedesignPart = async (customPrompt?: string) => {
+    const promptText = (customPrompt ?? redesignPrompt).trim();
+    if (!selectedPartId) return;
+    if (!promptText) {
+      setRedesignMsg("请先输入修改需求（例如：碳纤维散热开孔 / 红色发光灯条 / 加宽龙鳞装甲），或点击下方快捷二次加工指令。");
+      return;
+    }
+
+    const prev = partOverrides[selectedPartId] ?? {};
+    const prevHistory = prev.history ?? [];
     setRedesignLoading(true);
     setRedesignMsg(null);
     try {
-      const res = await redesignPartApi(config.chassis_id, selectedPartId, redesignPrompt, creatureName);
+      const res = await redesignPartApi(config.chassis_id, selectedPartId, promptText, creatureName, prev);
       patchPartOverride(selectedPartId, {
         color: res.suggested_hex,
         material: res.suggested_material,
+        pattern: res.suggested_pattern,
+        scale: res.scale_xyz,
+        addons: res.addons,
         detached: false,
         aiNote: res.design_summary,
+        history: [...prevHistory, `v${res.iteration}: ${promptText}`],
       });
-      setRedesignMsg(`${res.design_summary} (Job ${res.ai_job_id} via ${res.route_used})`);
+      setRedesignMsg(`${res.design_summary} (Job ${res.ai_job_id})`);
+      setRedesignPrompt("");
     } catch {
-      // Local instant fallback when backend is offline
-      const lower = redesignPrompt.toLowerCase();
-      const mat: PartMaterialPreset =
-        lower.includes("carbon") || lower.includes("碳")
-          ? "carbon"
-          : lower.includes("neon") || lower.includes("glow") || lower.includes("发光")
-            ? "emissive"
-            : lower.includes("chrome") || lower.includes("金") || lower.includes("镀铬")
-              ? "chrome"
-              : lower.includes("matte") || lower.includes("哑光")
-                ? "matte"
-                : "paint";
-      const hex =
-        mat === "carbon"
-          ? "#1E293B"
-          : mat === "emissive"
-            ? "#22D3EE"
-            : lower.includes("red") || lower.includes("红")
-              ? "#DC2626"
-              : "#D4AF37";
-      patchPartOverride(selectedPartId, { color: hex, material: mat, detached: false });
-      setRedesignMsg(`Applied ${mat} redesign (${hex}) to ${selectedPartMeta?.label_zh || selectedPartId}.`);
+      // Full local iterative secondary-processing engine (works even when FastAPI is offline)
+      const lower = promptText.toLowerCase();
+      let mat: PartMaterialPreset = prev.material ?? "paint";
+      let hex = prev.color ?? config.paint.primary_hex;
+      let pattern = prev.pattern ?? "none";
+      const [psx, psy, psz] = prev.scale ?? [1, 1, 1];
+      let sx = psx, sy = psy, sz = psz;
+      const addons = [...(prev.addons ?? [])];
+
+      if (lower.includes("carbon") || lower.includes("碳")) {
+        mat = "carbon";
+        pattern = "carbon_weave";
+        if (!prev.color) hex = "#1E293B";
+      } else if (lower.includes("neon") || lower.includes("glow") || lower.includes("发光") || lower.includes("灯条")) {
+        mat = "emissive";
+        if (!addons.includes("neon_strip")) addons.push("neon_strip");
+      } else if (lower.includes("chrome") || lower.includes("镀铬") || lower.includes("钛")) {
+        mat = "chrome";
+      } else if (lower.includes("matte") || lower.includes("哑光") || lower.includes("磨砂")) {
+        mat = "matte";
+      }
+
+      if (lower.includes("白") || lower.includes("white")) hex = "#F8FAFC";
+      else if (lower.includes("黑") || lower.includes("black")) hex = "#111827";
+      else if (lower.includes("红") || lower.includes("red")) hex = "#DC2626";
+      else if (lower.includes("蓝") || lower.includes("blue")) hex = "#0EA5E9";
+      else if (lower.includes("青") || lower.includes("cyan")) hex = "#22D3EE";
+      else if (lower.includes("绿") || lower.includes("green")) hex = "#10B981";
+      else if (lower.includes("紫") || lower.includes("purple")) hex = "#A855F7";
+      else if (lower.includes("金") || lower.includes("gold")) hex = "#D4AF37";
+      else if (lower.includes("橙") || lower.includes("orange")) hex = "#F97316";
+
+      if (lower.includes("龙鳞") || lower.includes("鳞") || lower.includes("scale")) pattern = "dragon_scales";
+      else if (lower.includes("蜂窝") || lower.includes("网格") || lower.includes("hex")) pattern = "hex_mesh";
+      else if (lower.includes("拉花") || lower.includes("条纹") || lower.includes("stripe")) pattern = "racing_stripes";
+
+      if ((lower.includes("散热") || lower.includes("开孔") || lower.includes("vent")) && !addons.includes("vents")) addons.push("vents");
+      if ((lower.includes("鳍") || lower.includes("导流") || lower.includes("fin")) && !addons.includes("aero_fins")) addons.push("aero_fins");
+      if ((lower.includes("装甲") || lower.includes("护甲") || lower.includes("armor")) && !addons.includes("armor_ribs")) addons.push("armor_ribs");
+
+      if (lower.includes("加宽") || lower.includes("宽体") || lower.includes("wide")) sx = Math.min(1.45, Number((sx * 1.15).toFixed(2)));
+      if (lower.includes("加高") || lower.includes("立体") || lower.includes("隆起") || lower.includes("tall")) sy = Math.min(1.6, Number((sy * 1.22).toFixed(2)));
+      if (lower.includes("加长") || lower.includes("夸张") || lower.includes("long")) sz = Math.min(1.4, Number((sz * 1.15).toFixed(2)));
+
+      const iter = prevHistory.length + 1;
+      patchPartOverride(selectedPartId, {
+        color: hex,
+        material: mat,
+        pattern,
+        scale: [sx, sy, sz],
+        addons,
+        detached: false,
+        history: [...prevHistory, `v${iter}: ${promptText}`],
+      });
+      setRedesignMsg(
+        `v${iter} 已完成二次加工 ${selectedPartMeta?.label_zh || selectedPartId}：${mat} / ${hex} / 纹理:${pattern}${addons.length ? ` / 3D结构:[${addons.join(",")}]` : ""}`
+      );
+      setRedesignPrompt("");
     } finally {
       setRedesignLoading(false);
     }
@@ -704,22 +753,43 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
                     ))}
                   </div>
 
-                  {/* AI Redesign Prompt for this single part */}
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] font-medium text-slate-400">
-                      AI 单独重新设计此配件 (TripoSR / Material AI)
-                    </label>
+                  {/* AI Redesign Prompt for this single part (supports multi-turn secondary processing) */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[11px] font-medium text-slate-400">
+                        AI 单独重新设计 / 二次加工 (支持多轮叠加)
+                      </label>
+                      {selectedOverride.history && selectedOverride.history.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPartOverrides((prev) => {
+                              const copy = { ...prev };
+                              delete copy[selectedPartMeta.id];
+                              return copy;
+                            });
+                            setRedesignMsg(`已重置 ${selectedPartMeta.label_zh} 回到原始形态。`);
+                          }}
+                          className="text-[10px] text-rose-400 hover:underline"
+                        >
+                          重置此配件
+                        </button>
+                      )}
+                    </div>
                     <div className="flex gap-1.5">
                       <input
                         type="text"
                         value={redesignPrompt}
                         onChange={(e) => setRedesignPrompt(e.target.value)}
-                        placeholder="e.g. 碳纤维龙鳞散热引擎盖 / 霓虹鲨鱼鳍..."
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") handleAiRedesignPart();
+                        }}
+                        placeholder="输入需求如：加宽碳纤维散热开孔 / 加青色发光灯条..."
                         className="w-full rounded-lg border border-slate-700 bg-carbon-900 px-2.5 py-1.5 text-xs text-white focus:border-gold-500 focus:outline-none"
                       />
                       <button
                         type="button"
-                        onClick={handleAiRedesignPart}
+                        onClick={() => handleAiRedesignPart()}
                         disabled={redesignLoading}
                         className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-gold-500 px-3 py-1.5 text-xs font-semibold text-carbon-950 hover:bg-gold-400 disabled:opacity-50"
                       >
@@ -727,7 +797,41 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
                         {redesignLoading ? "..." : "重绘"}
                       </button>
                     </div>
+
+                    {/* Quick 1-click Secondary Processing Chips */}
+                    <div className="flex flex-wrap gap-1">
+                      {[
+                        "+ 散热开孔",
+                        "+ 碳纤维龙鳞",
+                        "+ 青色发光灯条",
+                        "+ 导流鳍片",
+                        "+ 机甲装甲",
+                        "+ 宽体加宽",
+                        "+ 立体加高",
+                      ].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() => handleAiRedesignPart(chip.replace("+ ", ""))}
+                          className="rounded border border-slate-700/80 bg-carbon-900 px-2 py-0.5 text-[10px] text-slate-300 transition hover:border-gold-500 hover:text-gold-300"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+
                     {redesignMsg && <p className="text-[11px] text-emerald-400">{redesignMsg}</p>}
+
+                    {selectedOverride.history && selectedOverride.history.length > 0 && (
+                      <div className="space-y-1 rounded-lg bg-carbon-950/80 p-2 text-[10px] text-slate-400">
+                        <p className="font-semibold text-slate-300">二次加工迭代记录：</p>
+                        {selectedOverride.history.map((item, idx) => (
+                          <p key={idx} className="truncate text-cyan-300">
+                            • {item}
+                          </p>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               )}

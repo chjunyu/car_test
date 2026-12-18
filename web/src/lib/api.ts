@@ -87,6 +87,7 @@ export async function fetchAnchors24Catalog(): Promise<Record<string, VehicleSke
 
 export type PartZone = "front" | "side" | "rear" | "roof_underbody";
 export type PartMaterialPreset = "paint" | "carbon" | "matte" | "chrome" | "emissive";
+export type PartPatternPreset = "none" | "carbon_weave" | "dragon_scales" | "hex_mesh" | "racing_stripes";
 
 export interface DetachablePartMeta {
   id: string;
@@ -101,8 +102,12 @@ export interface DetachablePartMeta {
 export interface PartOverride {
   color?: string;
   material?: PartMaterialPreset;
+  pattern?: PartPatternPreset;
+  scale?: [number, number, number];
+  addons?: string[];
   detached?: boolean;
   aiNote?: string;
+  history?: string[];
 }
 
 export interface RedesignPartResponse {
@@ -113,8 +118,12 @@ export interface RedesignPartResponse {
   anchor_kp: string;
   suggested_hex: string;
   suggested_material: PartMaterialPreset;
+  suggested_pattern: PartPatternPreset;
+  scale_xyz: [number, number, number];
+  addons: string[];
   metallic: number;
   roughness: number;
+  iteration: number;
   ai_job_id: string;
   route_used: string;
   design_summary: string;
@@ -130,7 +139,8 @@ export async function redesignPartApi(
   chassisId: string,
   partId: string,
   prompt: string,
-  creatureName: string
+  creatureName: string,
+  previous?: PartOverride
 ): Promise<RedesignPartResponse> {
   const res = await fetch(`${API_BASE}/ai/redesign-part`, {
     method: "POST",
@@ -140,6 +150,12 @@ export async function redesignPartApi(
       part_id: partId,
       prompt,
       creature_name: creatureName,
+      previous_hex: previous?.color ?? null,
+      previous_material: previous?.material ?? null,
+      previous_pattern: previous?.pattern ?? null,
+      previous_scale: previous?.scale ?? null,
+      previous_addons: previous?.addons ?? null,
+      iteration: (previous?.history?.length ?? 0) + 1,
     }),
   });
   if (!res.ok) throw new Error(`Redesign part failed: ${res.status}`);

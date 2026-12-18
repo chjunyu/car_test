@@ -48,35 +48,95 @@ async def redesign_single_part(
     payload: RedesignPartRequest,
     user: AuthUser = Depends(get_current_user),
 ) -> RedesignPartResponse:
-    """Detach and individually redesign a single vehicle component via AI prompt."""
+    """Detach and iteratively redesign a single vehicle component (supports multi-turn secondary edits)."""
     parts = _load_detachable_parts()
     part = next((p for p in parts if p["id"] == payload.part_id), None)
     if not part:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Unknown detachable part: {payload.part_id}")
 
     text = payload.prompt.lower()
-    if any(k in text for k in ("carbon", "碳纤维", "kevlar", "aero")):
-        mat, hex_c, met, rough = "carbon", "#1E293B", 0.55, 0.32
-    elif any(k in text for k in ("neon", "glow", "plasma", "发光", "激光", "cyber")):
-        mat, hex_c, met, rough = "emissive", "#22D3EE", 0.2, 0.15
-    elif any(k in text for k in ("chrome", "gold", "silver", "钛", "镀铬", "金")):
-        mat, hex_c, met, rough = "chrome", "#D4AF37" if ("gold" in text or "金" in text) else "#E2E8F0", 0.96, 0.12
-    elif any(k in text for k in ("matte", "armor", "哑光", "装甲", "磨砂")):
-        mat, hex_c, met, rough = "matte", "#334155", 0.18, 0.78
-    elif any(k in text for k in ("red", "dragon", "红", "龙", "火")):
-        mat, hex_c, met, rough = "paint", "#DC2626", 0.86, 0.20
-    elif any(k in text for k in ("blue", "shark", "蓝", "鲨")):
-        mat, hex_c, met, rough = "paint", "#0EA5E9", 0.84, 0.22
-    else:
-        mat, hex_c, met, rough = "paint", "#D4AF37", 0.85, 0.22
+
+    # Preserve previous state so 2nd / 3rd edits accumulate cleanly
+    mat = payload.previous_material or "paint"
+    hex_c = payload.previous_hex or "#D4AF37"
+    pattern = payload.previous_pattern or "none"
+    sx, sy, sz = (payload.previous_scale + [1.0, 1.0, 1.0])[:3] if payload.previous_scale else (1.0, 1.0, 1.0)
+    addons: list[str] = list(payload.previous_addons or [])
+
+    # Material detection
+    if any(k in text for k in ("carbon", "碳纤维", "碳", "kevlar")):
+        mat, pattern = "carbon", "carbon_weave"
+        if not payload.previous_hex:
+            hex_c = "#1E293B"
+    elif any(k in text for k in ("neon", "glow", "plasma", "发光", "霓虹", "激光", "灯条")):
+        mat = "emissive"
+        if "neon_strip" not in addons:
+            addons.append("neon_strip")
+    elif any(k in text for k in ("chrome", "镀铬", "镜面", "钛")):
+        mat = "chrome"
+    elif any(k in text for k in ("matte", "哑光", "磨砂", "装甲")):
+        mat = "matte"
+
+    # Color detection (overrides only when user mentions a color)
+    color_map = [
+        (("白", "white", "雪", "白狐", "珍珠"), "#F8FAFC"),
+        (("黑", "black", "暗黑", "曜石"), "#111827"),
+        (("红", "red", "赤", "火"), "#DC2626"),
+        (("蓝", "blue", "深蓝", "冰蓝"), "#0EA5E9"),
+        (("青", "cyan", "荧光蓝"), "#22D3EE"),
+        (("绿", "green", "翠", "荧光绿"), "#10B981"),
+        (("紫", "purple", "violet"), "#A855F7"),
+        (("金", "gold", "香槟"), "#D4AF37"),
+        (("橙", "orange"), "#F97316"),
+        (("银", "silver"), "#CBD5E1"),
+        (("粉", "pink", "玫红"), "#EC4899"),
+    ]
+    for keys, color_val in color_map:
+        if any(k in text for k in keys):
+            hex_c = color_val
+            break
+
+    # Procedural surface pattern detection
+    if any(k in text for k in ("龙鳞", "鳞", "scale", "dragon")):
+        pattern = "dragon_scales"
+    elif any(k in text for k in ("蜂窝", "网格", "hex", "mesh", "进气格")):
+        pattern = "hex_mesh"
+    elif any(k in text for k in ("拉花", "条纹", "赛车条", "stripe")):
+        pattern = "racing_stripes"
+
+    # 3D structural add-ons (cumulative across turns)
+    if any(k in text for k in ("散热", "开孔", "进气", "vent", "louver")) and "vents" not in addons:
+        addons.append("vents")
+    if any(k in text for k in ("鳍", "导流", "风刀", "fin", "aero", "翼")) and "aero_fins" not in addons:
+        addons.append("aero_fins")
+    if any(k in text for k in ("装甲", "护甲", "尖刺", "机甲", "armor", "spike")) and "armor_ribs" not in addons:
+        addons.append("armor_ribs")
+    if any(k in text for k in ("去除配件", "清空装饰", "reset addons")):
+        addons = []
+
+    # 3D geometry scale adjustments (clamped for visual sanity)
+    if any(k in text for k in ("加宽", "宽体", "wide")):
+        sx = min(1.45, round(sx * 1.15, 2))
+    if any(k in text for k in ("变窄", "收窄", "slim")):
+        sx = max(0.75, round(sx * 0.88, 2))
+    if any(k in text for k in ("加高", "升高", "隆起", "立体", "tall", "bulge")):
+        sy = min(1.60, round(sy * 1.22, 2))
+    if any(k in text for k in ("压低", "低趴", "扁平", "low")):
+        sy = max(0.70, round(sy * 0.84, 2))
+    if any(k in text for k in ("加长", "延伸", "夸张", "long")):
+        sz = min(1.40, round(sz * 1.15, 2))
+
+    met = 0.55 if mat == "carbon" else 0.96 if mat == "chrome" else 0.16 if mat == "matte" else 0.85
+    rough = 0.32 if mat == "carbon" else 0.12 if mat == "chrome" else 0.80 if mat == "matte" else 0.20
 
     job = dispatch_generation_job(
         user_id=user.id,
         creature_name=payload.creature_name,
-        prompt=f"isolated automotive {part['label_en']} redesigned as {payload.prompt}, 3D studio asset",
+        prompt=f"v{payload.iteration} isolated automotive {part['label_en']} redesigned as {payload.prompt}",
         job_type="ornament_3d",
     )
 
+    addon_str = f", 3D结构[{', '.join(addons)}]" if addons else ""
     return RedesignPartResponse(
         part_id=part["id"],
         label_zh=part["label_zh"],
@@ -85,11 +145,18 @@ async def redesign_single_part(
         anchor_kp=part["anchor_kp"],
         suggested_hex=hex_c,
         suggested_material=mat,  # type: ignore[arg-type]
+        suggested_pattern=pattern,  # type: ignore[arg-type]
+        scale_xyz=[sx, sy, sz],
+        addons=addons,
         metallic=met,
         roughness=rough,
+        iteration=payload.iteration,
         ai_job_id=job.id,
         route_used=job.route_used,
-        design_summary=f"Redesigned {part['label_zh']} ({part['label_en']}) using {mat} finish anchored at {part['anchor_kp']}.",
+        design_summary=(
+            f"v{payload.iteration} 已加工 {part['label_zh']}：{mat}材质 / {hex_c} / "
+            f"纹理:{pattern} / 比例[{sx},{sy},{sz}]{addon_str}"
+        ),
     )
 
 

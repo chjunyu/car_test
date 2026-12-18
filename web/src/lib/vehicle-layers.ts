@@ -369,3 +369,158 @@ export function buildIndexedAnchorShaderMesh(
 
   return group;
 }
+
+const _patternCache = new Map<string, THREE.CanvasTexture>();
+
+export function getProceduralPatternTexture(
+  pattern: string | undefined,
+  accentHex: string
+): THREE.CanvasTexture | null {
+  if (!pattern || pattern === "none" || typeof document === "undefined") return null;
+  const key = `${pattern}_${accentHex}`;
+  const cached = _patternCache.get(key);
+  if (cached) return cached;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  if (pattern === "carbon_weave") {
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 16) {
+      for (let x = 0; x < 256; x += 16) {
+        const odd = ((x + y) / 16) % 2 === 0;
+        ctx.fillStyle = odd ? "#1f2937" : "#374151";
+        ctx.fillRect(x + 1, y + 1, 14, 14);
+      }
+    }
+  } else if (pattern === "dragon_scales") {
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = accentHex || "#d4af37";
+    ctx.lineWidth = 3;
+    for (let y = 0; y < 280; y += 28) {
+      for (let x = 0; x < 280; x += 32) {
+        const ox = (Math.floor(y / 28) % 2) * 16;
+        ctx.beginPath();
+        ctx.arc(x + ox, y, 16, 0, Math.PI);
+        ctx.stroke();
+      }
+    }
+  } else if (pattern === "hex_mesh") {
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 2;
+    for (let y = 0; y < 256; y += 20) {
+      for (let x = 0; x < 256; x += 24) {
+        ctx.strokeRect(x + 2, y + 2, 18, 14);
+      }
+    }
+  } else if (pattern === "racing_stripes") {
+    ctx.fillStyle = accentHex || "#f8fafc";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#111827";
+    ctx.fillRect(88, 0, 32, 256);
+    ctx.fillRect(136, 0, 32, 256);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  _patternCache.set(key, tex);
+  return tex;
+}
+
+/**
+ * Procedurally mounts 3D secondary-processed structural add-ons (vents, aero fins,
+ * neon LED strips, armor ribs) directly onto a detached part's bounding box.
+ */
+export function syncPartAddons(mesh: THREE.Mesh, addons: string[] | undefined, accentHex: string): void {
+  const sig = `${(addons || []).join(",")}_${accentHex}`;
+  if (mesh.userData.addonsSig === sig) return;
+  mesh.userData.addonsSig = sig;
+
+  // Clear previous procedural add-ons on this part
+  for (const child of [...mesh.children]) {
+    if (child.userData.isProceduralAddon) {
+      mesh.remove(child);
+    }
+  }
+  if (!addons || addons.length === 0) return;
+
+  mesh.geometry.computeBoundingBox();
+  const bb = mesh.geometry.boundingBox;
+  if (!bb) return;
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  bb.getSize(size);
+  bb.getCenter(center);
+
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.45, metalness: 0.6 });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(accentHex || "#d4af37"),
+    roughness: 0.25,
+    metalness: 0.8,
+  });
+  const neonMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(accentHex || "#22d3ee"),
+    emissive: new THREE.Color(accentHex || "#22d3ee"),
+    emissiveIntensity: 2.2,
+  });
+
+  if (addons.includes("vents")) {
+    // Sculpted 3D heat-extractor louver vents across the top surface
+    for (let i = -1; i <= 1; i++) {
+      const vent = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(0.18, size.x * 0.22), 0.045, Math.max(0.14, size.z * 0.12)),
+        darkMat
+      );
+      vent.position.set(center.x + i * size.x * 0.26, bb.max.y + 0.015, center.z);
+      vent.rotation.x = 0.22;
+      vent.userData.isProceduralAddon = true;
+      mesh.add(vent);
+    }
+  }
+
+  if (addons.includes("aero_fins")) {
+    // Dual sharp aerodynamic guide fins / canards
+    for (const side of [-1, 1]) {
+      const fin = new THREE.Mesh(
+        new THREE.BoxGeometry(0.045, Math.max(0.12, size.y * 0.45), Math.max(0.28, size.z * 0.55)),
+        accentMat
+      );
+      fin.position.set(center.x + side * size.x * 0.38, bb.max.y + 0.06, center.z);
+      fin.userData.isProceduralAddon = true;
+      mesh.add(fin);
+    }
+  }
+
+  if (addons.includes("neon_strip")) {
+    // Glowing 3D LED accent lightbar tracing the part's top edge
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(Math.max(0.25, size.x * 0.88), 0.032, 0.045),
+      neonMat
+    );
+    strip.position.set(center.x, bb.max.y + 0.025, bb.max.z - 0.05);
+    strip.userData.isProceduralAddon = true;
+    mesh.add(strip);
+  }
+
+  if (addons.includes("armor_ribs")) {
+    // Sculpted angular mecha/dragon armor ridge plates
+    for (let i = 0; i < 3; i++) {
+      const rib = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.max(0.22, size.x * 0.62), 0.055, Math.max(0.10, size.z * 0.14)),
+        accentMat
+      );
+      rib.position.set(center.x, bb.max.y + 0.03, center.z + (i - 1) * size.z * 0.24);
+      rib.userData.isProceduralAddon = true;
+      mesh.add(rib);
+    }
+  }
+}

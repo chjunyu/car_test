@@ -109,6 +109,12 @@ class RedesignPartRequest(BaseModel):
     part_id: str
     prompt: str
     creature_name: str = "Golden Eagle"
+    previous_hex: str | None = None
+    previous_material: Literal["paint", "carbon", "matte", "chrome", "emissive"] | None = None
+    previous_pattern: Literal["none", "carbon_weave", "dragon_scales", "hex_mesh", "racing_stripes"] | None = None
+    previous_scale: list[float] | None = None
+    previous_addons: list[str] | None = None
+    iteration: int = 1
 
 
 class RedesignPartResponse(BaseModel):
@@ -119,8 +125,12 @@ class RedesignPartResponse(BaseModel):
     anchor_kp: str
     suggested_hex: str
     suggested_material: Literal["paint", "carbon", "matte", "chrome", "emissive"]
+    suggested_pattern: Literal["none", "carbon_weave", "dragon_scales", "hex_mesh", "racing_stripes"]
+    scale_xyz: list[float]
+    addons: list[str]
     metallic: float
     roughness: float
+    iteration: int
     ai_job_id: str
     route_used: str
     design_summary: str

@@ -16,6 +16,8 @@ import {
   buildBiwChassisGroup,
   buildIndexedAnchorShaderMesh,
   buildInteriorGroup,
+  getProceduralPatternTexture,
+  syncPartAddons,
   type VehicleViewLayer,
 } from "@/lib/vehicle-layers";
 
@@ -540,6 +542,13 @@ function applyLiveVisuals(
     if (obj.name === "part_door_left") obj.rotation.y = -doorRad;
     else if (obj.name === "part_door_right") obj.rotation.y = doorRad;
 
+    // Apply per-part 3D geometry scale from secondary processing
+    if (override?.scale && override.scale.length === 3) {
+      obj.scale.set(override.scale[0], override.scale[1], override.scale[2]);
+    } else {
+      obj.scale.set(1, 1, 1);
+    }
+
     if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
       const mat = obj.material;
       const isSelected = selectedPartId === obj.name;
@@ -574,6 +583,19 @@ function applyLiveVisuals(
         mat.emissive.set(override.color || "#22d3ee");
         mat.emissiveIntensity = 1.4;
       }
+
+      // Procedural PBR surface pattern texture (carbon weave / dragon scales / hex mesh / racing stripes)
+      const patternTex = getProceduralPatternTexture(
+        override?.pattern,
+        override?.color || config.paint.primary_hex
+      );
+      if (mat.map !== patternTex) {
+        mat.map = patternTex;
+        mat.needsUpdate = true;
+      }
+
+      // Procedural 3D structural add-ons (vents / aero fins / neon strips / armor ribs)
+      syncPartAddons(obj, override?.addons, override?.color || config.paint.primary_hex);
 
       if ((obj.name === "part_door_left" || obj.name === "part_door_right") && isColliding && doorAngleDeg > 0) {
         mat.color.set("#ef4444");
