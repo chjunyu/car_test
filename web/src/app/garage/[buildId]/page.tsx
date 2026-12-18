@@ -398,7 +398,14 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
             <button
               key={id}
               type="button"
-              onClick={() => setMode(id)}
+              onClick={() => {
+                setMode(id);
+                if (id === "drive") {
+                  setViewLayer("exterior");
+                  setExplodeAmount(0);
+                  setIsolateSelected(false);
+                }
+              }}
               className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
                 mode === id
                   ? "bg-gold-500 text-carbon-950"
@@ -916,6 +923,64 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
                   onChange={(e) => setDoorAngle(parseInt(e.target.value, 10))}
                   className="w-full accent-gold-500"
                 />
+              </div>
+            </div>
+          ) : mode === "drive" ? (
+            <div className="glass-panel space-y-4 rounded-2xl p-5">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-white">标准汽车试车跑道 (Drive Sim)</h2>
+                <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                  Live Track
+                </span>
+              </div>
+              <p className="text-xs text-slate-400">
+                标准环形试车场：双直道 + 弯道 FIA 红白路肩、起终点龙门架、观赛看台、防撞护栏、刹车距离牌与赛道照明灯。
+              </p>
+
+              <div className="grid grid-cols-2 gap-2 rounded-xl bg-carbon-950/80 p-3 text-[11px]">
+                <div>
+                  <span className="text-slate-500">加速 / 刹车倒车</span>
+                  <p className="font-mono font-semibold text-gold-400">W / S 或 ↑ / ↓</p>
+                </div>
+                <div>
+                  <span className="text-slate-500">左右转向</span>
+                  <p className="font-mono font-semibold text-gold-400">A / D 或 ← / →</p>
+                </div>
+                <div>
+                  <span className="text-slate-500">手刹急停</span>
+                  <p className="font-mono font-semibold text-cyan-300">Space</p>
+                </div>
+                <div>
+                  <span className="text-slate-500">切换视角 / 复位</span>
+                  <p className="font-mono font-semibold text-cyan-300">C / R</p>
+                </div>
+              </div>
+
+              <div className="space-y-2 border-t border-slate-800 pt-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-slate-400">试车实时改漆</span>
+                  <input
+                    type="color"
+                    value={config.paint.primary_hex}
+                    onChange={(e) => updatePaint(e.target.value)}
+                    className="h-7 w-10 cursor-pointer rounded border border-slate-700 bg-transparent"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="text-slate-400">悬架高度 (Ride Height)</span>
+                    <span className="font-mono text-slate-200">{config.suspension_offset.toFixed(2)} m</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-0.06}
+                    max={0.06}
+                    step={0.01}
+                    value={config.suspension_offset}
+                    onChange={(e) => setConfig({ ...config, suspension_offset: parseFloat(e.target.value) })}
+                    className="w-full accent-gold-500"
+                  />
+                </div>
               </div>
             </div>
           ) : (
