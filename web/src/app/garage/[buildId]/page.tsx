@@ -42,7 +42,13 @@ import {
   type VehicleConfig,
 } from "@/lib/godot-bridge";
 import { Vehicle3DViewer } from "@/components/Vehicle3DViewer";
+import { BespokePanel } from "@/components/BespokePanel";
 import type { VehicleViewLayer } from "@/lib/vehicle-layers";
+import {
+  DEFAULT_BESPOKE_CONFIG,
+  type BespokeConfig,
+  type BespokeTab,
+} from "@/lib/bespoke-config";
 
 const DEFAULT_CONFIG: VehicleConfig = {
   chassis_id: "chassis_porsche_911",
@@ -83,9 +89,11 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
 
   const [config, setConfig] = useState<VehicleConfig>(DEFAULT_CONFIG);
+  const [bespoke, setBespoke] = useState<BespokeConfig>(DEFAULT_BESPOKE_CONFIG);
+  const [bespokeTab, setBespokeTab] = useState<BespokeTab>("exterior");
   const [traits, setTraits] = useState<string[]>(["winged", "high_speed", "predator"]);
   const [creatureName, setCreatureName] = useState<string>("Golden Eagle");
-  const [mode, setMode] = useState<GodotMode | "detach">("detach");
+  const [mode, setMode] = useState<GodotMode | "detach" | "bespoke">("bespoke");
   const [viewLayer, setViewLayer] = useState<VehicleViewLayer>("exterior");
   const [useGodotIframe, setUseGodotIframe] = useState(false);
   const [godotReady, setGodotReady] = useState(false);
@@ -168,7 +176,7 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
   }, [config]);
 
   useEffect(() => {
-    if (mode !== "detach") {
+    if (mode !== "detach" && mode !== "bespoke") {
       sendToGodot(iframeRef.current, {
         type: "SET_MODE",
         payload: { mode, params: { bay_width: bayWidth, door_angle: doorAngle } },
@@ -375,8 +383,8 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
         <div className="flex flex-wrap items-center gap-2">
           {(
             [
-              { id: "detach", label: "Detach & Redesign (31)", icon: Layers },
-              { id: "garage", label: "Garage", icon: Wrench },
+              { id: "bespoke", label: "Bespoke 高定", icon: Sparkles },
+              { id: "detach", label: "31件拆装 & 二次加工", icon: Layers },
               { id: "wind_tunnel", label: "Wind Tunnel", icon: Wind },
               { id: "door_safety", label: "Door Safety", icon: ShieldAlert },
               { id: "drive", label: "Drive Sim", icon: Car },
@@ -505,6 +513,7 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
             ) : (
               <Vehicle3DViewer
                 config={config}
+                bespoke={bespoke}
                 mode={mode}
                 viewLayer={viewLayer}
                 bayWidth={bayWidth}
@@ -556,6 +565,7 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
                     setExplodeAmount(0);
                     setIsolateSelected(false);
                     setPartOverrides({});
+                    setBespoke(DEFAULT_BESPOKE_CONFIG);
                   }}
                   className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-slate-300 hover:text-white"
                 >
@@ -636,9 +646,26 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
           </div>
         </div>
 
-        {/* Right Panel: Detach & Redesign Studio / Door Safety / Whole-Car Garage */}
+        {/* Right Panel: Rolls-Royce Bespoke Configurator / 31-Part Detach Studio / Door Safety */}
         <div className="space-y-4 lg:col-span-4">
-          {mode === "detach" ? (
+          {mode === "bespoke" ? (
+            <BespokePanel
+              activeTab={bespokeTab}
+              onTabChange={(tab) => {
+                setBespokeTab(tab);
+                if (tab === "interior_style" || tab === "interior_options") {
+                  setViewLayer("interior");
+                } else {
+                  setViewLayer("exterior");
+                }
+              }}
+              bespoke={bespoke}
+              onChange={(patch) => setBespoke((prev) => ({ ...prev, ...patch }))}
+              primaryPaintHex={config.paint.primary_hex}
+              onPrimaryPaintChange={updatePaint}
+              onOpenDetachStudio={() => setMode("detach")}
+            />
+          ) : mode === "detach" ? (
             <div className="glass-panel space-y-4 rounded-2xl p-5">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-bold text-white">4大区域可拆卸配件 (31 Parts)</h2>

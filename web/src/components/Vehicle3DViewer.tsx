@@ -14,16 +14,19 @@ import {
 } from "@/lib/api";
 import {
   buildBiwChassisGroup,
+  buildExteriorBespokeExtras,
   buildIndexedAnchorShaderMesh,
   buildInteriorGroup,
   getProceduralPatternTexture,
   syncPartAddons,
   type VehicleViewLayer,
 } from "@/lib/vehicle-layers";
+import { RIM_FINISH_HEX, type BespokeConfig } from "@/lib/bespoke-config";
 
 interface Vehicle3DViewerProps {
   config: VehicleConfig;
-  mode: GodotMode | "detach";
+  bespoke: BespokeConfig;
+  mode: GodotMode | "detach" | "bespoke";
   viewLayer: VehicleViewLayer;
   bayWidth: number;
   doorAngle: number;
@@ -59,6 +62,7 @@ const SKELETON_EDGES: Array<[string, string]> = [
 
 export function Vehicle3DViewer({
   config,
+  bespoke,
   mode,
   viewLayer,
   bayWidth,
@@ -78,6 +82,7 @@ export function Vehicle3DViewer({
 
   const carGroupRef = useRef<THREE.Group | null>(null);
   const exteriorRootRef = useRef<THREE.Group | null>(null);
+  const extrasRootRef = useRef<THREE.Group | null>(null);
   const interiorRootRef = useRef<THREE.Group | null>(null);
   const biwRootRef = useRef<THREE.Group | null>(null);
   const shaderRootRef = useRef<THREE.Group | null>(null);
@@ -86,7 +91,7 @@ export function Vehicle3DViewer({
   const safetyGroupRef = useRef<THREE.Group | null>(null);
   const leftParkedRef = useRef<THREE.Mesh | null>(null);
   const rightParkedRef = useRef<THREE.Mesh | null>(null);
-  const modeRef = useRef<GodotMode | "detach">(mode);
+  const modeRef = useRef<GodotMode | "detach" | "bespoke">(mode);
   const onSelectPartRef = useRef(onSelectPart);
   const loadedUrlRef = useRef<string>("");
 
@@ -180,13 +185,15 @@ export function Vehicle3DViewer({
     carGroupRef.current = carGroup;
 
     const exteriorRoot = new THREE.Group();
+    const extrasRoot = new THREE.Group();
     const interiorRoot = new THREE.Group();
     const biwRoot = new THREE.Group();
     const shaderRoot = new THREE.Group();
     const skeletonGroup = new THREE.Group();
-    carGroup.add(exteriorRoot, interiorRoot, biwRoot, shaderRoot, skeletonGroup);
+    carGroup.add(exteriorRoot, extrasRoot, interiorRoot, biwRoot, shaderRoot, skeletonGroup);
 
     exteriorRootRef.current = exteriorRoot;
+    extrasRootRef.current = extrasRoot;
     interiorRootRef.current = interiorRoot;
     biwRootRef.current = biwRoot;
     shaderRootRef.current = shaderRoot;
@@ -338,6 +345,7 @@ export function Vehicle3DViewer({
         applyLiveVisuals(
           exteriorRoot,
           config,
+          bespoke,
           viewLayer,
           mode === "door_safety" ? doorAngle : 0,
           isColliding,
@@ -364,20 +372,23 @@ export function Vehicle3DViewer({
     };
   }, [config.chassis_id]);
 
-  // Rebuild Procedural Interior, BIW Chassis, Indexed+RBF Shader, and 24-Point Skeleton when skeleton/paint changes
+  // Rebuild Procedural Interior, Bespoke Extras (Coachline/Puddle Lights), BIW Chassis, Indexed+RBF Shader, and 24-Point Skeleton
   useEffect(() => {
+    const extrasRoot = extrasRootRef.current;
     const interiorRoot = interiorRootRef.current;
     const biwRoot = biwRootRef.current;
     const shaderRoot = shaderRootRef.current;
     const skelGroup = skeletonGroupRef.current;
-    if (!interiorRoot || !biwRoot || !shaderRoot || !skelGroup) return;
+    if (!extrasRoot || !interiorRoot || !biwRoot || !shaderRoot || !skelGroup) return;
 
+    while (extrasRoot.children.length > 0) extrasRoot.remove(extrasRoot.children[0]);
     while (interiorRoot.children.length > 0) interiorRoot.remove(interiorRoot.children[0]);
     while (biwRoot.children.length > 0) biwRoot.remove(biwRoot.children[0]);
     while (shaderRoot.children.length > 0) shaderRoot.remove(shaderRoot.children[0]);
     while (skelGroup.children.length > 0) skelGroup.remove(skelGroup.children[0]);
 
-    interiorRoot.add(buildInteriorGroup(skeleton, config.paint.primary_hex));
+    extrasRoot.add(buildExteriorBespokeExtras(skeleton, bespoke));
+    interiorRoot.add(buildInteriorGroup(skeleton, bespoke));
     biwRoot.add(buildBiwChassisGroup(skeleton));
     shaderRoot.add(buildIndexedAnchorShaderMesh(skeleton, config.paint.primary_hex, config.paint.secondary_hex));
 
@@ -410,12 +421,13 @@ export function Vehicle3DViewer({
         skelGroup.add(lines);
       }
     }
-  }, [skeleton, config.paint.primary_hex, config.paint.secondary_hex]);
+  }, [skeleton, config.paint.primary_hex, config.paint.secondary_hex, bespoke]);
 
   // Apply Layer Visibility + Live Visuals
   useEffect(() => {
     const carGroup = carGroupRef.current;
     const exteriorRoot = exteriorRootRef.current;
+    const extrasRoot = extrasRootRef.current;
     const interiorRoot = interiorRootRef.current;
     const biwRoot = biwRootRef.current;
     const shaderRoot = shaderRootRef.current;
@@ -427,6 +439,7 @@ export function Vehicle3DViewer({
       applyLiveVisuals(
         exteriorRoot,
         config,
+        bespoke,
         viewLayer,
         mode === "door_safety" ? doorAngle : 0,
         isColliding,
@@ -437,6 +450,9 @@ export function Vehicle3DViewer({
         isolateSelected,
         partOverrides
       );
+    }
+    if (extrasRoot) {
+      extrasRoot.visible = viewLayer === "exterior" && explodeAmount < 0.05;
     }
     if (interiorRoot) {
       interiorRoot.visible = viewLayer === "interior" || (viewLayer === "exterior" && explodeAmount > 0.15);
@@ -462,6 +478,7 @@ export function Vehicle3DViewer({
     }
   }, [
     config,
+    bespoke,
     mode,
     viewLayer,
     bayWidth,
@@ -507,6 +524,7 @@ export function Vehicle3DViewer({
 function applyLiveVisuals(
   exteriorRoot: THREE.Group,
   config: VehicleConfig,
+  bespoke: BespokeConfig,
   viewLayer: VehicleViewLayer,
   doorAngleDeg: number,
   isColliding: boolean,
@@ -521,11 +539,13 @@ function applyLiveVisuals(
   const doorRad = (doorAngleDeg * Math.PI) / 180;
   const metaMap = new Map(detachableParts.map((p) => [p.id, p]));
   const isInteriorCutaway = viewLayer === "interior";
+  const isOriginal = bespoke.baseMode === "original";
+  const rimSpec = RIM_FINISH_HEX[bespoke.rimFinish];
 
   exteriorRoot.traverse((obj) => {
     if (!obj.name.startsWith("part_")) return;
     const meta = metaMap.get(obj.name);
-    const override = partOverrides[obj.name];
+    const override = isOriginal ? undefined : partOverrides[obj.name];
 
     obj.visible = !override?.detached;
 
@@ -542,9 +562,12 @@ function applyLiveVisuals(
     if (obj.name === "part_door_left") obj.rotation.y = -doorRad;
     else if (obj.name === "part_door_right") obj.rotation.y = doorRad;
 
-    // Apply per-part 3D geometry scale from secondary processing
+    // Apply per-part 3D geometry scale or wheel size scale
     if (override?.scale && override.scale.length === 3) {
       obj.scale.set(override.scale[0], override.scale[1], override.scale[2]);
+    } else if (obj.name === "part_rims") {
+      const wheelScale = 0.92 + (bespoke.wheelSize - 18) * 0.04;
+      obj.scale.set(1, wheelScale, wheelScale);
     } else {
       obj.scale.set(1, 1, 1);
     }
@@ -568,6 +591,68 @@ function applyLiveVisuals(
         mat.emissiveIntensity = 1.0;
       }
 
+      // Apply Bespoke Exterior Options (Rims, Calipers, Lighting, Chrome/Black Package, Privacy Glass, Mirrors)
+      if (obj.name === "part_rims") {
+        mat.color.set(rimSpec.hex);
+        mat.metalness = rimSpec.metalness;
+        mat.roughness = rimSpec.roughness;
+      } else if (obj.name === "part_brake_calipers") {
+        mat.color.set(bespoke.caliperColor);
+        mat.metalness = 0.65;
+        mat.roughness = 0.25;
+      } else if (obj.name === "part_headlights") {
+        if (bespoke.headlightStyle === "laser_blue") {
+          mat.color.set("#38bdf8");
+          mat.emissive.set("#0ea5e9");
+          mat.emissiveIntensity = 1.9;
+        } else if (bespoke.headlightStyle === "smoked_black") {
+          mat.color.set("#1e293b");
+          mat.emissive.set("#64748b");
+          mat.emissiveIntensity = 0.5;
+        } else {
+          mat.color.set("#f8fafc");
+          mat.emissive.set("#e0f2fe");
+          mat.emissiveIntensity = bespoke.headlightStyle === "matrix_led" ? 1.5 : 1.0;
+        }
+      } else if (obj.name === "part_taillights") {
+        if (bespoke.taillightStyle === "smoked_clear") {
+          mat.color.set("#475569");
+          mat.emissive.set("#ef4444");
+          mat.emissiveIntensity = 0.7;
+        } else {
+          mat.color.set("#ef4444");
+          mat.emissive.set("#dc2626");
+          mat.emissiveIntensity = bespoke.taillightStyle === "dynamic_sequential" ? 1.8 : 1.2;
+        }
+      } else if (
+        obj.name === "part_grille" ||
+        obj.name === "part_door_handles" ||
+        obj.name === "part_roof_rails" ||
+        obj.name === "part_exhaust_tips" ||
+        obj.name === "part_front_splitter" ||
+        obj.name === "part_side_skirts"
+      ) {
+        if (bespoke.trimPackage === "chrome") {
+          mat.color.set("#e2e8f0");
+          mat.metalness = 0.96;
+          mat.roughness = 0.12;
+        } else {
+          mat.color.set("#111318");
+          mat.metalness = 0.45;
+          mat.roughness = 0.28;
+        }
+      } else if (obj.name === "part_side_mirrors") {
+        if (bespoke.mirrorShell === "carbon") {
+          mat.color.set("#1e293b");
+          mat.metalness = 0.55;
+          mat.roughness = 0.3;
+        } else if (bespoke.mirrorShell === "gloss_black") {
+          mat.color.set("#090b0f");
+          mat.metalness = 0.8;
+          mat.roughness = 0.12;
+        }
+      }
+
       if (override?.color) mat.color.set(override.color);
       if (override?.material === "carbon") {
         mat.color.set(override.color || "#1e293b");
@@ -584,7 +669,6 @@ function applyLiveVisuals(
         mat.emissiveIntensity = 1.4;
       }
 
-      // Procedural PBR surface pattern texture (carbon weave / dragon scales / hex mesh / racing stripes)
       const patternTex = getProceduralPatternTexture(
         override?.pattern,
         override?.color || config.paint.primary_hex
@@ -594,7 +678,6 @@ function applyLiveVisuals(
         mat.needsUpdate = true;
       }
 
-      // Procedural 3D structural add-ons (vents / aero fins / neon strips / armor ribs)
       syncPartAddons(obj, override?.addons, override?.color || config.paint.primary_hex);
 
       if ((obj.name === "part_door_left" || obj.name === "part_door_right") && isColliding && doorAngleDeg > 0) {
@@ -605,12 +688,16 @@ function applyLiveVisuals(
         obj.name === "part_wheels" || obj.name === "part_rims" || obj.name === "part_brake_calipers";
 
       if (isInteriorCutaway && !keepSolidInCutaway) {
-        // Reference Image 2 crystal-glass cutaway outer shell
         mat.color.set("#e2e8f0");
         mat.transparent = true;
         mat.opacity = 0.18;
         mat.depthWrite = false;
-      } else if (isSelected && !isInteriorCutaway) {
+      } else if (obj.name === "part_side_windows" || obj.name === "part_rear_windshield") {
+        mat.color.set("#070b12");
+        mat.transparent = true;
+        mat.opacity = 0.35 + (bespoke.privacyGlass / 100) * 0.6;
+        mat.depthWrite = false;
+      } else if (isSelected && !isInteriorCutaway && !isOriginal) {
         mat.emissive.set("#d4af37");
         mat.emissiveIntensity = 0.42;
         mat.transparent = false;

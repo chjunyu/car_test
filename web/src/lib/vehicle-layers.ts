@@ -26,12 +26,63 @@ function addTubeBetween(
   group.add(mesh);
 }
 
+import type { BespokeConfig } from "./bespoke-config";
+
+const _stitchCache = new Map<string, THREE.CanvasTexture>();
+
+function getSeatStitchTexture(style: string, primaryHex: string, secondaryHex: string): THREE.CanvasTexture | null {
+  if (typeof document === "undefined") return null;
+  const key = `${style}_${primaryHex}_${secondaryHex}`;
+  const hit = _stitchCache.get(key);
+  if (hit) return hit;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  ctx.fillStyle = primaryHex;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = secondaryHex;
+  ctx.lineWidth = 2.5;
+
+  if (style === "diamond") {
+    for (let i = -256; i < 512; i += 32) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 256, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i + 256, 0); ctx.lineTo(i, 256); ctx.stroke();
+    }
+  } else if (style === "honeycomb") {
+    for (let y = 0; y < 256; y += 24) {
+      for (let x = 0; x < 256; x += 28) {
+        const ox = (Math.floor(y / 24) % 2) * 14;
+        ctx.strokeRect(x + ox, y, 18, 16);
+      }
+    }
+  } else if (style === "vertical") {
+    for (let x = 16; x < 256; x += 28) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+    }
+  } else {
+    ctx.setLineDash([8, 6]);
+    for (let x = 32; x < 256; x += 64) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  _stitchCache.set(key, tex);
+  return tex;
+}
+
 /**
- * Layer 2: Procedural 3D Interior (Bucket Seats, Rear Seats, Steering Wheel,
- * Dashboard, Center Console, and Engine / Dual-Motor Powertrain) scaled to
- * the vehicle's real metric BioMorph-24 dimensions.
+ * Layer 2: Bespoke 3D Interior (Primary/Secondary Leather, Stitching, Seatbelts,
+ * Veneer Trim, Ambient Light Strip, and 3D Audio Hardware: Standard / Metal / Rising Illuminated Tweeters).
  */
-export function buildInteriorGroup(skeleton: VehicleSkeleton24 | null, accentHex: string): THREE.Group {
+export function buildInteriorGroup(skeleton: VehicleSkeleton24 | null, bespoke: BespokeConfig): THREE.Group {
   const group = new THREE.Group();
   group.name = "ProceduralInterior";
 
@@ -41,12 +92,38 @@ export function buildInteriorGroup(skeleton: VehicleSkeleton24 | null, accentHex
   const floorY = isTall ? 0.56 : 0.34;
   const seatX = Math.min(0.46, width * 0.23);
 
-  const leatherMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.65, metalness: 0.1 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: 0x2a3140, roughness: 0.4, metalness: 0.5 });
-  const accentMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(accentHex),
-    roughness: 0.35,
-    metalness: 0.6,
+  const stitchTex = getSeatStitchTexture(bespoke.stitching, bespoke.interiorPrimary, bespoke.interiorSecondary);
+  const leatherMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(bespoke.interiorPrimary),
+    map: stitchTex,
+    roughness: bespoke.seatMaterial === "alcantara" ? 0.92 : bespoke.seatMaterial === "nappa" ? 0.48 : 0.72,
+    metalness: 0.08,
+  });
+  const secondaryMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(bespoke.interiorSecondary),
+    roughness: 0.42,
+    metalness: 0.35,
+  });
+
+  const veneerColor =
+    bespoke.trimVeneer === "walnut_wood"
+      ? 0x5c3a21
+      : bespoke.trimVeneer === "brushed_alu"
+        ? 0xcbd5e1
+        : bespoke.trimVeneer === "gloss_carbon"
+          ? 0x1e293b
+          : 0x090b0f;
+  const veneerMat = new THREE.MeshStandardMaterial({
+    color: veneerColor,
+    metalness: bespoke.trimVeneer === "brushed_alu" ? 0.9 : bespoke.trimVeneer === "gloss_carbon" ? 0.55 : 0.25,
+    roughness: bespoke.trimVeneer === "piano_black" ? 0.08 : 0.28,
+  });
+
+  const beltMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(bespoke.seatbeltColor), roughness: 0.7 });
+  const ambientMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(bespoke.ambientLightColor),
+    emissive: new THREE.Color(bespoke.ambientLightColor),
+    emissiveIntensity: 2.0,
   });
   const screenMat = new THREE.MeshStandardMaterial({
     color: 0x0ea5e9,
@@ -56,8 +133,7 @@ export function buildInteriorGroup(skeleton: VehicleSkeleton24 | null, accentHex
   });
   const engineMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.85, roughness: 0.28 });
 
-  // Helper to build a sport bucket seat
-  const addSeat = (x: number, z: number, scale = 1.0) => {
+  const addSeat = (x: number, z: number, scale = 1.0, withBelt = false) => {
     const seat = new THREE.Group();
     seat.position.set(x, floorY, z);
 
@@ -70,67 +146,182 @@ export function buildInteriorGroup(skeleton: VehicleSkeleton24 | null, accentHex
     backrest.rotation.x = -0.22;
     seat.add(backrest);
 
-    const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.24 * scale, 0.18 * scale, 0.09), accentMat);
+    const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.24 * scale, 0.18 * scale, 0.09), secondaryMat);
     headrest.position.set(0, 0.78 * scale, -0.29 * scale);
     seat.add(headrest);
 
-    // Side bolsters
     for (const side of [-1, 1]) {
-      const bolster = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44 * scale, 0.16), trimMat);
+      const bolster = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44 * scale, 0.16), secondaryMat);
       bolster.position.set(side * 0.23 * scale, 0.36 * scale, -0.16 * scale);
       bolster.rotation.x = -0.2;
       seat.add(bolster);
     }
+
+    if (withBelt) {
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.58 * scale, 0.02), beltMat);
+      belt.position.set(0, 0.44 * scale, -0.15 * scale);
+      belt.rotation.z = x < 0 ? 0.38 : -0.38;
+      belt.rotation.x = -0.2;
+      seat.add(belt);
+    }
     group.add(seat);
   };
 
-  // Front sport bucket seats (Driver + Passenger)
-  addSeat(-seatX, 0.05, 1.0);
-  addSeat(seatX, 0.05, 1.0);
+  addSeat(-seatX, 0.05, 1.0, true);
+  addSeat(seatX, 0.05, 1.0, true);
+  addSeat(-seatX * 0.92, -0.78, isTall ? 0.95 : 0.78, false);
+  addSeat(seatX * 0.92, -0.78, isTall ? 0.95 : 0.78, false);
 
-  // Rear seats (compact for coupes, full for SUV/Truck)
-  addSeat(-seatX * 0.92, -0.78, isTall ? 0.95 : 0.78);
-  addSeat(seatX * 0.92, -0.78, isTall ? 0.95 : 0.78);
-
-  // Center console tunnel
-  const consoleMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 1.55), trimMat);
+  // Center console tunnel (Veneer inlay)
+  const consoleMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 1.55), veneerMat);
   consoleMesh.position.set(0, floorY + 0.18, 0.08);
   group.add(consoleMesh);
 
+  // Ambient Light Strips along console & dash
+  const dashAmbient = new THREE.Mesh(new THREE.BoxGeometry(width * 0.74, 0.022, 0.025), ambientMat);
+  dashAmbient.position.set(0, floorY + 0.44, 0.58);
+  group.add(dashAmbient);
+
   // Dashboard beam
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(width * 0.76, 0.26, 0.42), leatherMat);
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(width * 0.76, 0.26, 0.42), secondaryMat);
   dash.position.set(0, floorY + 0.48, 0.78);
   group.add(dash);
 
-  // Central infotainment display + digital gauge cluster
+  const dashInlay = new THREE.Mesh(new THREE.BoxGeometry(width * 0.72, 0.10, 0.04), veneerMat);
+  dashInlay.position.set(0, floorY + 0.49, 0.56);
+  group.add(dashInlay);
+
   const centerScreen = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.03), screenMat);
-  centerScreen.position.set(0, floorY + 0.56, 0.58);
+  centerScreen.position.set(0, floorY + 0.56, 0.57);
   centerScreen.rotation.x = -0.18;
   group.add(centerScreen);
 
-  const cluster = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.03), screenMat);
-  cluster.position.set(-seatX, floorY + 0.58, 0.62);
-  group.add(cluster);
-
-  // Steering wheel & column (left-hand drive)
+  // Steering wheel & 12-o'clock marker
   const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 10, 24), leatherMat);
   wheelRim.position.set(-seatX, floorY + 0.55, 0.48);
   wheelRim.rotation.x = -0.35;
   group.add(wheelRim);
 
-  const steerCol = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.34, 10), trimMat);
-  steerCol.position.set(-seatX, floorY + 0.52, 0.64);
-  steerCol.rotation.x = Math.PI * 0.5 - 0.35;
-  group.add(steerCol);
+  if (bespoke.steeringMarker) {
+    const marker12 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.04), beltMat);
+    marker12.position.set(-seatX, floorY + 0.71, 0.42);
+    group.add(marker12);
+  }
 
-  // Powertrain / Engine block under hood
+  // Audio System 3D Hardware (Standard / Premium Metal / Rising Illuminated Tweeters)
+  const speakerMat =
+    bespoke.audioStyle === "standard"
+      ? new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.85, metalness: 0.1 })
+      : new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.2, metalness: 0.94 });
+
+  // A2: A-Pillar / Dash Corner Tweeters (elevated + ambient ring in Ambient High-End mode)
+  const tweeterY = bespoke.audioStyle === "ambient_highend" ? floorY + 0.67 : floorY + 0.62;
+  for (const side of [-1, 1]) {
+    const tweeter = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.07, 16), speakerMat);
+    tweeter.position.set(side * (width * 0.34), tweeterY, 0.76);
+    group.add(tweeter);
+    if (bespoke.audioStyle === "ambient_highend") {
+      const glowRing = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.008, 8, 20), ambientMat);
+      glowRing.rotation.x = Math.PI / 2;
+      glowRing.position.set(side * (width * 0.34), tweeterY + 0.036, 0.76);
+      group.add(glowRing);
+    }
+
+    // A1: Front Door Woofer/Mid grilles
+    const doorSpeaker = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 18), speakerMat);
+    doorSpeaker.rotation.z = Math.PI / 2;
+    doorSpeaker.position.set(side * (width * 0.42), floorY + 0.26, 0.35);
+    group.add(doorSpeaker);
+    if (bespoke.audioStyle === "ambient_highend") {
+      const doorRing = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.009, 8, 22), ambientMat);
+      doorRing.rotation.y = Math.PI / 2;
+      doorRing.position.set(side * (width * 0.415), floorY + 0.26, 0.35);
+      group.add(doorRing);
+    }
+  }
+
+  // A3: Center Dash Midrange Speaker
+  const centerSpk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.025, 18), speakerMat);
+  centerSpk.position.set(0, floorY + 0.62, 0.80);
+  group.add(centerSpk);
+
+  // Powertrain block under hood
   const engineBlock = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.36, 0.82), engineMat);
   engineBlock.position.set(0, floorY + 0.16, 1.48);
   group.add(engineBlock);
-
-  const valveCover = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.62), accentMat);
+  const valveCover = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.07, 0.62), secondaryMat);
   valveCover.position.set(0, floorY + 0.36, 1.48);
   group.add(valveCover);
+
+  return group;
+}
+
+/**
+ * Exterior Bespoke Extras:
+ * 1. Hand-Painted Coachline (single/double flank stripe anchored along KP17->KP18 body side)
+ * 2. Puddle Welcome Lights (projected glow pools beside left & right doors)
+ * 3. Tire Sidewall Accent Rings (around all 4 KP01..KP04 wheel centers)
+ */
+export function buildExteriorBespokeExtras(skeleton: VehicleSkeleton24 | null, bespoke: BespokeConfig): THREE.Group {
+  const group = new THREE.Group();
+  group.name = "ExteriorBespokeExtras";
+  if (!skeleton) return group;
+
+  const hw = skeleton.metrics.body_width_m * 0.5 + 0.032;
+  const len = skeleton.metrics.length_m * 0.72;
+  const doorHinge = kpVec(skeleton, "KP17", [-0.95, 0.6, 0.6]);
+
+  // 1. Hand-Painted Coachline (Zero textures, pure anchor-mapped line geometry)
+  if (bespoke.coachline.enabled) {
+    const lineH = bespoke.coachline.thickness === "bold" ? 0.032 : bespoke.coachline.thickness === "medium" ? 0.02 : 0.011;
+    const coachMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(bespoke.coachline.color),
+      emissive: new THREE.Color(bespoke.coachline.color),
+      emissiveIntensity: 0.35,
+      metalness: 0.8,
+      roughness: 0.2,
+    });
+    const yOffsets = bespoke.coachline.style === "double" ? [0.16, 0.11] : [0.15];
+    for (const side of [-1, 1]) {
+      for (const dy of yOffsets) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.012, lineH, len), coachMat);
+        stripe.position.set(side * hw, doorHinge.y + dy, 0.0);
+        group.add(stripe);
+      }
+    }
+  }
+
+  // 2. Puddle Welcome Lights (projected onto showroom turntable beside doors)
+  if (bespoke.puddleLights) {
+    const puddleMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(bespoke.ambientLightColor || "#38bdf8"),
+      transparent: true,
+      opacity: 0.42,
+      side: THREE.DoubleSide,
+    });
+    for (const side of [-1, 1]) {
+      const pool = new THREE.Mesh(new THREE.CircleGeometry(0.58, 28), puddleMat);
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(side * (hw + 0.52), 0.015, 0.05);
+      group.add(pool);
+    }
+  }
+
+  // 3. Tire Sidewall Accent Rings
+  if (bespoke.tireSidewall === "accent_stripe") {
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(bespoke.coachline.color || "#d4af37"),
+      side: THREE.DoubleSide,
+    });
+    for (const kpId of ["KP01", "KP02", "KP03", "KP04"]) {
+      const wp = kpVec(skeleton, kpId, [0, 0.35, 0]);
+      const side = wp.x < 0 ? -1 : 1;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(wp.y * 0.72, wp.y * 0.80, 28), ringMat);
+      ring.rotation.y = Math.PI / 2;
+      ring.position.set(wp.x + side * 0.155, wp.y, wp.z);
+      group.add(ring);
+    }
+  }
 
   return group;
 }
