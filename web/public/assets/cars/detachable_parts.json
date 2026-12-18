@@ -2,28 +2,15 @@
   {
     "id": "part_hood",
     "zone": "front",
-    "label_zh": "引擎盖",
+    "label_zh": "引擎盖 / 车盖",
     "label_en": "Hood / Bonnet",
     "explode_vec": [
       0.0,
-      0.85,
-      0.55
+      0.72,
+      0.45
     ],
     "anchor_kp": "KP21",
     "paintable": true
-  },
-  {
-    "id": "part_grille",
-    "zone": "front",
-    "label_zh": "进气格栅 / 中网",
-    "label_en": "Front Grille & Logo",
-    "explode_vec": [
-      0.0,
-      0.05,
-      1.15
-    ],
-    "anchor_kp": "KP24",
-    "paintable": false
   },
   {
     "id": "part_front_bumper",
@@ -32,37 +19,11 @@
     "label_en": "Front Bumper",
     "explode_vec": [
       0.0,
-      -0.1,
-      1.05
+      -0.08,
+      0.85
     ],
     "anchor_kp": "KP24",
     "paintable": true
-  },
-  {
-    "id": "part_headlights",
-    "zone": "front",
-    "label_zh": "前大灯 / DRL / 雾灯",
-    "label_en": "Headlights & DRL",
-    "explode_vec": [
-      0.0,
-      0.25,
-      1.25
-    ],
-    "anchor_kp": "KP11",
-    "paintable": false
-  },
-  {
-    "id": "part_windshield",
-    "zone": "front",
-    "label_zh": "前挡风玻璃 + 雨刮器",
-    "label_en": "Windshield & Wipers",
-    "explode_vec": [
-      0.0,
-      0.95,
-      0.45
-    ],
-    "anchor_kp": "KP05",
-    "paintable": false
   },
   {
     "id": "part_front_splitter",
@@ -71,24 +32,167 @@
     "label_en": "Front Lip / Splitter",
     "explode_vec": [
       0.0,
-      -0.35,
-      1.2
+      -0.28,
+      0.98
     ],
     "anchor_kp": "KP24",
     "paintable": false
   },
   {
-    "id": "part_fenders",
-    "zone": "side",
-    "label_zh": "前后翼子板 / 叶子板",
-    "label_en": "Front & Rear Fenders",
+    "id": "part_grille",
+    "zone": "front",
+    "label_zh": "进气格栅 / 中网",
+    "label_en": "Front Grille",
     "explode_vec": [
       0.0,
-      0.2,
-      0.0
+      0.04,
+      0.95
+    ],
+    "anchor_kp": "KP24",
+    "paintable": false
+  },
+  {
+    "id": "part_front_emblem",
+    "zone": "front",
+    "label_zh": "车标 / Logo",
+    "label_en": "Emblem / Badge",
+    "explode_vec": [
+      0.0,
+      0.22,
+      1.05
+    ],
+    "anchor_kp": "KP21",
+    "paintable": false
+  },
+  {
+    "id": "part_front_plate",
+    "zone": "front",
+    "label_zh": "前牌照框 / 车牌",
+    "label_en": "Front License Plate",
+    "explode_vec": [
+      0.0,
+      -0.14,
+      1.08
+    ],
+    "anchor_kp": "KP24",
+    "paintable": false
+  },
+  {
+    "id": "part_headlights",
+    "zone": "front",
+    "label_zh": "前大灯 / 前转向灯",
+    "label_en": "Headlights & Signals",
+    "explode_vec": [
+      0.0,
+      0.22,
+      0.95
+    ],
+    "anchor_kp": "KP11",
+    "paintable": false
+  },
+  {
+    "id": "part_drl",
+    "zone": "front",
+    "label_zh": "日间行车灯 (DRL)",
+    "label_en": "Daytime Running Lights",
+    "explode_vec": [
+      0.0,
+      0.1,
+      1.02
+    ],
+    "anchor_kp": "KP11",
+    "paintable": false
+  },
+  {
+    "id": "part_fog_lights",
+    "zone": "front",
+    "label_zh": "前雾灯",
+    "label_en": "Fog Lights",
+    "explode_vec": [
+      0.0,
+      -0.12,
+      1.02
+    ],
+    "anchor_kp": "KP24",
+    "paintable": false
+  },
+  {
+    "id": "part_windshield",
+    "zone": "front",
+    "label_zh": "前挡风玻璃",
+    "label_en": "Front Windshield",
+    "explode_vec": [
+      0.0,
+      0.78,
+      0.35
+    ],
+    "anchor_kp": "KP05",
+    "paintable": false
+  },
+  {
+    "id": "part_wipers",
+    "zone": "front",
+    "label_zh": "雨刮器",
+    "label_en": "Wipers",
+    "explode_vec": [
+      0.0,
+      0.52,
+      0.55
+    ],
+    "anchor_kp": "KP05",
+    "paintable": false
+  },
+  {
+    "id": "part_front_sensors",
+    "zone": "front",
+    "label_zh": "前雷达探头 / 前置摄像头",
+    "label_en": "Front Sensors & Camera",
+    "explode_vec": [
+      0.0,
+      0.0,
+      1.12
+    ],
+    "anchor_kp": "KP24",
+    "paintable": false
+  },
+  {
+    "id": "part_front_fender",
+    "zone": "side",
+    "label_zh": "前翼子板 / 叶子板",
+    "label_en": "Front Fenders",
+    "explode_vec": [
+      0.0,
+      0.18,
+      0.42
     ],
     "anchor_kp": "KP01",
     "paintable": true
+  },
+  {
+    "id": "part_rear_fender",
+    "zone": "side",
+    "label_zh": "后翼子板 / 叶子板",
+    "label_en": "Rear Fenders",
+    "explode_vec": [
+      0.0,
+      0.18,
+      -0.42
+    ],
+    "anchor_kp": "KP03",
+    "paintable": true
+  },
+  {
+    "id": "part_wheel_arch_trim",
+    "zone": "side",
+    "label_zh": "轮眉",
+    "label_en": "Wheel Arch Trim",
+    "explode_vec": [
+      0.0,
+      0.12,
+      0.0
+    ],
+    "anchor_kp": "KP01",
+    "paintable": false
   },
   {
     "id": "part_door_left",
@@ -96,7 +200,7 @@
     "label_zh": "左侧车门",
     "label_en": "Left Door",
     "explode_vec": [
-      -0.95,
+      -0.75,
       0.0,
       0.0
     ],
@@ -109,7 +213,7 @@
     "label_zh": "右侧车门",
     "label_en": "Right Door",
     "explode_vec": [
-      0.95,
+      0.75,
       0.0,
       0.0
     ],
@@ -123,10 +227,23 @@
     "label_en": "Door Handles",
     "explode_vec": [
       0.0,
-      0.08,
+      0.12,
       0.0
     ],
     "anchor_kp": "KP18",
+    "paintable": false
+  },
+  {
+    "id": "part_side_molding",
+    "zone": "side",
+    "label_zh": "防擦条 / 车身饰条",
+    "label_en": "Side Molding / Trim",
+    "explode_vec": [
+      0.0,
+      -0.08,
+      0.0
+    ],
+    "anchor_kp": "KP17",
     "paintable": false
   },
   {
@@ -136,7 +253,7 @@
     "label_en": "Side Skirts",
     "explode_vec": [
       0.0,
-      -0.38,
+      -0.32,
       0.0
     ],
     "anchor_kp": "KP01",
@@ -145,12 +262,12 @@
   {
     "id": "part_side_mirrors",
     "zone": "side",
-    "label_zh": "后视镜（含转向灯）",
+    "label_zh": "侧后视镜（含转向灯）",
     "label_en": "Side Mirrors",
     "explode_vec": [
       0.0,
-      0.45,
-      0.35
+      0.38,
+      0.25
     ],
     "anchor_kp": "KP15",
     "paintable": true
@@ -158,11 +275,11 @@
   {
     "id": "part_pillars",
     "zone": "side",
-    "label_zh": "A / B / C 柱框架",
+    "label_zh": "A / B / C / D 柱",
     "label_en": "A / B / C Pillars",
     "explode_vec": [
       0.0,
-      0.72,
+      0.62,
       0.0
     ],
     "anchor_kp": "KP07",
@@ -171,53 +288,27 @@
   {
     "id": "part_side_windows",
     "zone": "side",
-    "label_zh": "侧车窗与三角窗",
+    "label_zh": "侧车窗 + 小三角窗",
     "label_en": "Side & Quarter Windows",
     "explode_vec": [
       0.0,
-      0.6,
+      0.52,
       0.0
     ],
     "anchor_kp": "KP07",
     "paintable": false
   },
   {
-    "id": "part_wheels",
+    "id": "part_window_trim",
     "zone": "side",
-    "label_zh": "轮胎",
-    "label_en": "Tires",
+    "label_zh": "车窗压条",
+    "label_en": "Window Trim",
     "explode_vec": [
       0.0,
-      -0.3,
+      0.68,
       0.0
     ],
-    "anchor_kp": "KP01",
-    "paintable": false
-  },
-  {
-    "id": "part_rims",
-    "zone": "side",
-    "label_zh": "轮毂",
-    "label_en": "Alloy Rims",
-    "explode_vec": [
-      0.0,
-      -0.3,
-      0.0
-    ],
-    "anchor_kp": "KP01",
-    "paintable": false
-  },
-  {
-    "id": "part_brake_calipers",
-    "zone": "side",
-    "label_zh": "刹车卡钳 / 刹车盘",
-    "label_en": "Brake Calipers & Discs",
-    "explode_vec": [
-      0.0,
-      -0.22,
-      0.0
-    ],
-    "anchor_kp": "KP01",
+    "anchor_kp": "KP07",
     "paintable": false
   },
   {
@@ -226,12 +317,64 @@
     "label_zh": "加油口 / 充电口盖",
     "label_en": "Fuel / Charging Port",
     "explode_vec": [
-      0.55,
-      0.12,
-      -0.25
+      0.48,
+      0.1,
+      -0.18
     ],
     "anchor_kp": "KP04",
     "paintable": true
+  },
+  {
+    "id": "part_wheels",
+    "zone": "side",
+    "label_zh": "轮胎",
+    "label_en": "Tires",
+    "explode_vec": [
+      0.0,
+      -0.26,
+      0.0
+    ],
+    "anchor_kp": "KP01",
+    "paintable": false
+  },
+  {
+    "id": "part_rims",
+    "zone": "side",
+    "label_zh": "轮毂 + 中心盖",
+    "label_en": "Rims & Center Caps",
+    "explode_vec": [
+      0.0,
+      -0.26,
+      0.0
+    ],
+    "anchor_kp": "KP01",
+    "paintable": false
+  },
+  {
+    "id": "part_brake_calipers",
+    "zone": "side",
+    "label_zh": "刹车卡钳 & 刹车盘",
+    "label_en": "Brake Calipers & Rotors",
+    "explode_vec": [
+      0.0,
+      -0.2,
+      0.0
+    ],
+    "anchor_kp": "KP01",
+    "paintable": false
+  },
+  {
+    "id": "part_mud_flaps",
+    "zone": "side",
+    "label_zh": "挡泥板",
+    "label_en": "Mud Flaps",
+    "explode_vec": [
+      0.0,
+      -0.32,
+      -0.22
+    ],
+    "anchor_kp": "KP03",
+    "paintable": false
   },
   {
     "id": "part_trunk_lid",
@@ -240,21 +383,86 @@
     "label_en": "Trunk Lid / Tailgate",
     "explode_vec": [
       0.0,
-      0.75,
-      -0.7
+      0.62,
+      -0.58
     ],
     "anchor_kp": "KP23",
     "paintable": true
   },
   {
+    "id": "part_spoiler",
+    "zone": "rear",
+    "label_zh": "尾翼 / 扰流板",
+    "label_en": "Spoiler / Rear Wing",
+    "explode_vec": [
+      0.0,
+      0.85,
+      -0.75
+    ],
+    "anchor_kp": "KP23",
+    "paintable": false
+  },
+  {
+    "id": "part_rear_windshield",
+    "zone": "rear",
+    "label_zh": "后挡风玻璃",
+    "label_en": "Rear Windshield",
+    "explode_vec": [
+      0.0,
+      0.72,
+      -0.45
+    ],
+    "anchor_kp": "KP09",
+    "paintable": false
+  },
+  {
+    "id": "part_rear_wiper",
+    "zone": "rear",
+    "label_zh": "后雨刮器",
+    "label_en": "Rear Wiper",
+    "explode_vec": [
+      0.0,
+      0.45,
+      -0.78
+    ],
+    "anchor_kp": "KP09",
+    "paintable": false
+  },
+  {
     "id": "part_taillights",
     "zone": "rear",
     "label_zh": "尾灯 / 刹车灯 / 倒车灯",
-    "label_en": "Taillights & Brake Bar",
+    "label_en": "Taillights & Signals",
     "explode_vec": [
       0.0,
-      0.25,
-      -1.15
+      0.18,
+      -0.92
+    ],
+    "anchor_kp": "KP13",
+    "paintable": false
+  },
+  {
+    "id": "part_chmsl",
+    "zone": "rear",
+    "label_zh": "高位刹车灯",
+    "label_en": "High-Mount Stop Lamp",
+    "explode_vec": [
+      0.0,
+      0.65,
+      -0.72
+    ],
+    "anchor_kp": "KP09",
+    "paintable": false
+  },
+  {
+    "id": "part_rear_fog",
+    "zone": "rear",
+    "label_zh": "后雾灯 / 反光片",
+    "label_en": "Rear Fog & Reflectors",
+    "explode_vec": [
+      0.0,
+      -0.1,
+      -1.02
     ],
     "anchor_kp": "KP13",
     "paintable": false
@@ -266,8 +474,8 @@
     "label_en": "Rear Bumper",
     "explode_vec": [
       0.0,
-      -0.1,
-      -1.05
+      -0.08,
+      -0.88
     ],
     "anchor_kp": "KP13",
     "paintable": true
@@ -275,12 +483,12 @@
   {
     "id": "part_rear_diffuser",
     "zone": "rear",
-    "label_zh": "后扩散器（导流鳍片）",
+    "label_zh": "后扩散器",
     "label_en": "Rear Diffuser",
     "explode_vec": [
       0.0,
-      -0.36,
-      -1.25
+      -0.28,
+      -1.02
     ],
     "anchor_kp": "KP13",
     "paintable": false
@@ -292,47 +500,47 @@
     "label_en": "Exhaust Pipes / Tips",
     "explode_vec": [
       0.0,
-      -0.3,
-      -1.4
+      -0.24,
+      -1.12
     ],
     "anchor_kp": "KP13",
     "paintable": false
   },
   {
-    "id": "part_rear_windshield",
+    "id": "part_rear_badge",
     "zone": "rear",
-    "label_zh": "后挡风玻璃",
-    "label_en": "Rear Windshield",
+    "label_zh": "车尾标识 / 车型字母",
+    "label_en": "Model Badges / Lettering",
     "explode_vec": [
       0.0,
-      0.88,
-      -0.55
+      0.14,
+      -1.08
     ],
-    "anchor_kp": "KP09",
-    "paintable": false
-  },
-  {
-    "id": "part_spoiler",
-    "zone": "rear",
-    "label_zh": "尾翼 / 扰流板",
-    "label_en": "Rear Spoiler / Wing",
-    "explode_vec": [
-      0.0,
-      1.1,
-      -0.95
-    ],
-    "anchor_kp": "KP23",
+    "anchor_kp": "KP13",
     "paintable": false
   },
   {
     "id": "part_license_plate",
     "zone": "rear",
-    "label_zh": "车牌架",
-    "label_en": "License Plate Frame",
+    "label_zh": "后牌照框 / 车牌",
+    "label_en": "Rear License Plate",
     "explode_vec": [
       0.0,
-      -0.05,
-      -1.3
+      -0.04,
+      -1.08
+    ],
+    "anchor_kp": "KP13",
+    "paintable": false
+  },
+  {
+    "id": "part_rear_sensors",
+    "zone": "rear",
+    "label_zh": "倒车影像 / 后雷达探头",
+    "label_en": "Rear Camera & Sensors",
+    "explode_vec": [
+      0.0,
+      -0.12,
+      -1.12
     ],
     "anchor_kp": "KP13",
     "paintable": false
@@ -344,7 +552,7 @@
     "label_en": "Roof Panel",
     "explode_vec": [
       0.0,
-      1.15,
+      0.88,
       0.0
     ],
     "anchor_kp": "KP22",
@@ -357,7 +565,7 @@
     "label_en": "Panoramic Sunroof",
     "explode_vec": [
       0.0,
-      1.42,
+      1.12,
       0.0
     ],
     "anchor_kp": "KP22",
@@ -370,8 +578,8 @@
     "label_en": "Shark Fin Antenna",
     "explode_vec": [
       0.0,
-      1.65,
-      -0.2
+      1.28,
+      -0.18
     ],
     "anchor_kp": "KP22",
     "paintable": false
@@ -383,7 +591,7 @@
     "label_en": "Roof Rails",
     "explode_vec": [
       0.0,
-      1.55,
+      1.18,
       0.0
     ],
     "anchor_kp": "KP22",
@@ -396,7 +604,7 @@
     "label_en": "Underbody Panel",
     "explode_vec": [
       0.0,
-      -0.65,
+      -0.55,
       0.0
     ],
     "anchor_kp": "KP01",

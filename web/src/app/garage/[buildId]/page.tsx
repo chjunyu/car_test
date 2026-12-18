@@ -100,11 +100,13 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [skeletonCatalog, setSkeletonCatalog] = useState<Record<string, VehicleSkeleton24>>({});
 
-  // Detachable 31-Part Redesign Studio state
+  // Detachable 47-Part Redesign Studio state
   const [detachableParts, setDetachableParts] = useState<DetachablePartMeta[]>([]);
+  const [availablePartIds, setAvailablePartIds] = useState<string[]>([]);
   const [activeZone, setActiveZone] = useState<PartZone>("front");
   const [explodeAmount, setExplodeAmount] = useState<number>(0);
   const [selectedPartId, setSelectedPartId] = useState<string | null>("part_hood");
+  const [popSelectedPart, setPopSelectedPart] = useState<boolean>(true);
   const [isolateSelected, setIsolateSelected] = useState<boolean>(false);
   const [partOverrides, setPartOverrides] = useState<Record<string, PartOverride>>({});
   const [redesignPrompt, setRedesignPrompt] = useState<string>("");
@@ -210,9 +212,12 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
   }, [bayWidth, doorAngle, activeSkeleton]);
 
   const safety = remoteTelemetry && useGodotIframe ? remoteTelemetry : localTelemetry;
+  const activePartCount = availablePartIds.length || detachableParts.length || 47;
   const selectedPartMeta = detachableParts.find((p) => p.id === selectedPartId) ?? null;
   const selectedOverride = selectedPartId ? partOverrides[selectedPartId] ?? {} : {};
-  const zoneParts = detachableParts.filter((p) => p.zone === activeZone);
+  const zoneParts = detachableParts.filter(
+    (p) => p.zone === activeZone && (availablePartIds.length === 0 || availablePartIds.includes(p.id))
+  );
 
   const handleSelectPartFrom3D = (partId: string) => {
     setSelectedPartId(partId);
@@ -375,7 +380,7 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="text-xs font-medium uppercase tracking-wider text-gold-400">
-            Bio-Origin: {creatureName} • 31 Detachable Parts • Build {buildId}
+            Bio-Origin: {creatureName} • {activePartCount} Detachable Parts • Build {buildId}
           </span>
           <h1 className="text-2xl font-bold text-white">3D BioMorph Garage & Part Studio</h1>
         </div>
@@ -384,7 +389,7 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
           {(
             [
               { id: "bespoke", label: "Bespoke 高定", icon: Sparkles },
-              { id: "detach", label: "31件拆装 & 二次加工", icon: Layers },
+              { id: "detach", label: `${activePartCount}件拆装 & 单件弹出`, icon: Layers },
               { id: "wind_tunnel", label: "Wind Tunnel", icon: Wind },
               { id: "door_safety", label: "Door Safety", icon: ShieldAlert },
               { id: "drive", label: "Drive Sim", icon: Car },
@@ -446,7 +451,7 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
                     ? godotReady
                       ? "Godot 4 WebGL2 Engine Connected"
                       : "Loading /godot/index.html"
-                    : "31-Part Detachable WebGL 3D Engine"}
+                    : `${activePartCount}-Part Detachable WebGL 3D Engine`}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -524,9 +529,11 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
                 detachableParts={detachableParts}
                 explodeAmount={explodeAmount}
                 selectedPartId={selectedPartId}
+                popSelectedPart={mode === "detach" && popSelectedPart}
                 isolateSelected={isolateSelected}
                 partOverrides={partOverrides}
                 onSelectPart={handleSelectPartFrom3D}
+                onAvailablePartsLoaded={setAvailablePartIds}
               />
             )}
           </div>
@@ -547,7 +554,21 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
                 />
                 <span className="w-10 font-mono text-slate-300">{Math.round(explodeAmount * 100)}%</span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPopSelectedPart((v) => !v);
+                    if (mode !== "detach") setMode("detach");
+                  }}
+                  className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+                    popSelectedPart && mode === "detach"
+                      ? "bg-cyan-500 text-carbon-950"
+                      : "border border-slate-700 bg-slate-800 text-slate-300"
+                  }`}
+                >
+                  {popSelectedPart && mode === "detach" ? "单件弹出: 开 (Pop Out)" : "单件弹出 (Pop Out)"}
+                </button>
                 <button
                   type="button"
                   onClick={() => setIsolateSelected((v) => !v)}
@@ -668,8 +689,8 @@ export default function GaragePage({ params }: { params: Promise<{ buildId: stri
           ) : mode === "detach" ? (
             <div className="glass-panel space-y-4 rounded-2xl p-5">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-white">4大区域可拆卸配件 (31 Parts)</h2>
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-[10px] text-cyan-300">Click 3D or List</span>
+                <h2 className="text-sm font-bold text-white">4大区域可拆卸配件 ({activePartCount} Parts)</h2>
+                <span className="rounded bg-cyan-500/20 px-2 py-0.5 text-[10px] text-cyan-300">点击即单独弹出</span>
               </div>
 
               {/* 4 Zone Tabs */}

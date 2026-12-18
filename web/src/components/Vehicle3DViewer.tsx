@@ -36,9 +36,11 @@ interface Vehicle3DViewerProps {
   detachableParts: DetachablePartMeta[];
   explodeAmount: number;
   selectedPartId: string | null;
+  popSelectedPart: boolean;
   isolateSelected: boolean;
   partOverrides: Record<string, PartOverride>;
   onSelectPart?: (partId: string) => void;
+  onAvailablePartsLoaded?: (partIds: string[]) => void;
 }
 
 const GROUP_COLORS: Record<string, number> = {
@@ -73,9 +75,11 @@ export function Vehicle3DViewer({
   detachableParts,
   explodeAmount,
   selectedPartId,
+  popSelectedPart,
   isolateSelected,
   partOverrides,
   onSelectPart,
+  onAvailablePartsLoaded,
 }: Vehicle3DViewerProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [loadingModel, setLoadingModel] = useState(true);
@@ -338,8 +342,10 @@ export function Vehicle3DViewer({
         if (cancelled || exteriorRootRef.current !== exteriorRoot) return;
         while (exteriorRoot.children.length > 0) exteriorRoot.remove(exteriorRoot.children[0]);
 
+        const foundParts: string[] = [];
         gltf.scene.traverse((obj) => {
           obj.userData.basePos = obj.position.clone();
+          if (obj.name.startsWith("part_")) foundParts.push(obj.name);
           if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
             obj.castShadow = true;
             obj.receiveShadow = true;
@@ -367,6 +373,7 @@ export function Vehicle3DViewer({
             obj.userData.baseTransparent = phys.transparent;
           }
         });
+        onAvailablePartsLoaded?.(foundParts);
         exteriorRoot.add(gltf.scene);
         applyLiveVisuals(
           exteriorRoot,
@@ -379,6 +386,7 @@ export function Vehicle3DViewer({
           detachableParts,
           explodeAmount,
           selectedPartId,
+          popSelectedPart,
           isolateSelected,
           partOverrides
         );
@@ -398,7 +406,7 @@ export function Vehicle3DViewer({
     };
   }, [config.chassis_id]);
 
-  // Rebuild Procedural Interior, Bespoke Extras (Coachline/Puddle Lights), BIW Chassis, Indexed+RBF Shader, and 24-Point Skeleton
+  // Rebuild Procedural Interior, Bespoke Extras, BIW Chassis, Indexed+RBF Shader, and 24-Point Skeleton
   useEffect(() => {
     const extrasRoot = extrasRootRef.current;
     const interiorRoot = interiorRootRef.current;
@@ -473,6 +481,7 @@ export function Vehicle3DViewer({
         detachableParts,
         explodeAmount,
         selectedPartId,
+        popSelectedPart,
         isolateSelected,
         partOverrides
       );
@@ -514,16 +523,24 @@ export function Vehicle3DViewer({
     detachableParts,
     explodeAmount,
     selectedPartId,
+    popSelectedPart,
     isolateSelected,
     partOverrides,
   ]);
+
+  const activePartMeta = detachableParts.find((p) => p.id === selectedPartId);
 
   return (
     <div className="relative h-[460px] w-full overflow-hidden bg-carbon-950">
       <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
       {loadingModel && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/50 text-xs text-gold-400">
-          Loading 3D Showroom Model...
+          Loading High-Precision 3D Showroom Model...
+        </div>
+      )}
+      {popSelectedPart && activePartMeta && viewLayer === "exterior" && (
+        <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-gold-500/50 bg-black/80 px-3 py-1.5 text-[11px] text-gold-300 backdrop-blur">
+          当前弹出部件：<strong>{activePartMeta.label_zh}</strong> ({activePartMeta.label_en}) • {activePartMeta.anchor_kp}
         </div>
       )}
       {viewLayer === "indexed_shader" && (
@@ -541,7 +558,7 @@ export function Vehicle3DViewer({
         </div>
       )}
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-black/65 px-2.5 py-1 text-[11px] text-slate-300 backdrop-blur">
-        Drag to orbit 360° • Click any of 31 parts to select • Scroll to zoom
+        Drag to orbit 360° • Click any part in 3D or sidebar to pop it out &amp; inspect • Scroll to zoom
       </div>
     </div>
   );
@@ -558,6 +575,7 @@ function applyLiveVisuals(
   detachableParts: DetachablePartMeta[],
   explodeAmount: number,
   selectedPartId: string | null,
+  popSelectedPart: boolean,
   isolateSelected: boolean,
   partOverrides: Record<string, PartOverride>
 ) {
@@ -572,16 +590,20 @@ function applyLiveVisuals(
     if (!obj.name.startsWith("part_")) return;
     const meta = metaMap.get(obj.name);
     const override = isOriginal ? undefined : partOverrides[obj.name];
+    const isSelected = selectedPartId === obj.name;
 
     obj.visible = !override?.detached;
 
     const basePos = obj.userData.basePos as THREE.Vector3 | undefined;
     if (basePos && meta) {
+      // Single-part Pop-Out: when user clicks a part in sidebar/3D, pop ONLY that part outward!
+      const singlePop = popSelectedPart && isSelected ? 0.58 : 0.0;
+      const effExplode = Math.max(explodeAmount, singlePop);
       const [ex, ey, ez] = meta.explode_vec;
       obj.position.set(
-        basePos.x + ex * explodeAmount,
-        basePos.y + ey * explodeAmount,
-        basePos.z + ez * explodeAmount
+        basePos.x + ex * effExplode,
+        basePos.y + ey * effExplode,
+        basePos.z + ez * effExplode
       );
     }
 

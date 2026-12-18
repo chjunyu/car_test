@@ -178,7 +178,7 @@ export function BespokePanel({
               className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 py-2.5 font-semibold text-slate-200 hover:border-gold-500 hover:text-gold-300"
             >
               <Sparkles className="h-4 w-4 text-gold-400" />
-              进入 31 件车身面板拆装 & 单件二次加工 →
+              进入全车可拆卸面板 & 单件弹出二次加工 →
             </button>
           </>
         )}

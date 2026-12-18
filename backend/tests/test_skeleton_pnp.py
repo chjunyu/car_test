@@ -47,7 +47,7 @@ def test_detachable_parts_and_single_part_redesign() -> None:
     parts_res = client.get("/api/v1/ai/detachable-parts")
     assert parts_res.status_code == 200
     parts = parts_res.json()
-    assert len(parts) == 31
+    assert len(parts) == 47
     zones = {p["zone"] for p in parts}
     assert zones == {"front", "side", "rear", "roof_underbody"}
 
