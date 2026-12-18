@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { Sparkles, Upload, Volume2 } from "lucide-react";
+import { Sparkles, Volume2 } from "lucide-react";
 import {
   AUDIO_HARDWARE_ANCHORS,
   EXTERIOR_PAINT_SWATCHES,
@@ -78,36 +77,6 @@ export function BespokePanel({
   onPrimaryPaintChange,
   onOpenDetachStudio,
 }: BespokePanelProps) {
-  const [coachlineNotice, setCoachlineNotice] = useState<string | null>(null);
-
-  const handleCoachlineRefUpload = async (file: File | null) => {
-    if (!file) return;
-    try {
-      const bmp = await createImageBitmap(file);
-      const canvas = document.createElement("canvas");
-      canvas.width = 32;
-      canvas.height = 32;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(bmp, 0, 0, 32, 32);
-      const data = ctx.getImageData(8, 8, 16, 16).data;
-      let r = 0, g = 0, b = 0, n = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
-      }
-      const hex = `#${[r / n, g / n, b / n]
-        .map((v) => Math.round(v).toString(16).padStart(2, "0"))
-        .join("")
-        .toUpperCase()}`;
-      onChange({
-        coachline: { ...bespoke.coachline, enabled: true, color: hex, style: "double" },
-      });
-      setCoachlineNotice(`AI 已从参考图提取腰线配色 ${hex} 并映射至车身侧面锚点曲线！`);
-    } catch {
-      setCoachlineNotice("已启用默认金色双腰线映射。");
-    }
-  };
-
   const rimHex = RIM_FINISH_HEX[bespoke.rimFinish].hex;
 
   return (
@@ -201,86 +170,6 @@ export function BespokePanel({
                   />
                 ))}
               </div>
-            </div>
-
-            {/* Coachline (Hand-painted side stripe + AI imitation) */}
-            <div className="space-y-3 rounded-xl border border-slate-800 bg-carbon-900/70 p-3.5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-bold text-white">Coachline 车身手绘腰线</p>
-                  <p className="text-[10px] text-slate-400">贯穿前翼子板 → 车门 → 后翼子板</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onChange({ coachline: { ...bespoke.coachline, enabled: !bespoke.coachline.enabled } })
-                  }
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
-                    bespoke.coachline.enabled ? "bg-gold-500 text-carbon-950" : "bg-slate-800 text-slate-400"
-                  }`}
-                >
-                  {bespoke.coachline.enabled ? "已开启" : "已关闭"}
-                </button>
-              </div>
-
-              {bespoke.coachline.enabled && (
-                <>
-                  <div className="grid grid-cols-2 gap-2">
-                    {(["single", "double"] as const).map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => onChange({ coachline: { ...bespoke.coachline, style: st } })}
-                        className={`rounded-lg py-1.5 font-medium ${
-                          bespoke.coachline.style === st
-                            ? "bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-500/50"
-                            : "bg-slate-800 text-slate-400"
-                        }`}
-                      >
-                        {st === "single" ? "单腰线 Single" : "双腰线 Double"}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-400">腰线配色 & 粗细</span>
-                    <div className="flex items-center gap-1.5">
-                      {(["thin", "medium", "bold"] as const).map((th) => (
-                        <button
-                          key={th}
-                          type="button"
-                          onClick={() => onChange({ coachline: { ...bespoke.coachline, thickness: th } })}
-                          className={`rounded px-2 py-0.5 text-[10px] ${
-                            bespoke.coachline.thickness === th
-                              ? "bg-gold-500 text-carbon-950 font-bold"
-                              : "bg-slate-800 text-slate-400"
-                          }`}
-                        >
-                          {th}
-                        </button>
-                      ))}
-                      <input
-                        type="color"
-                        value={bespoke.coachline.color}
-                        onChange={(e) => onChange({ coachline: { ...bespoke.coachline, color: e.target.value } })}
-                        className="h-6 w-7 cursor-pointer rounded border border-slate-700 bg-transparent"
-                      />
-                    </div>
-                  </div>
-
-                  <label className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-dashed border-gold-500/40 bg-gold-500/5 py-2 text-[11px] font-medium text-gold-300 hover:bg-gold-500/10">
-                    <Upload className="h-3.5 w-3.5" />
-                    AI 模仿参考图线条/配色映射腰线
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => handleCoachlineRefUpload(e.target.files?.[0] ?? null)}
-                    />
-                  </label>
-                  {coachlineNotice && <p className="text-[10px] text-emerald-400">{coachlineNotice}</p>}
-                </>
-              )}
             </div>
 
             <button

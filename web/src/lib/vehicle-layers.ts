@@ -258,9 +258,8 @@ export function buildInteriorGroup(skeleton: VehicleSkeleton24 | null, bespoke: 
 
 /**
  * Exterior Bespoke Extras:
- * 1. Hand-Painted Coachline (single/double flank stripe anchored along KP17->KP18 body side)
- * 2. Puddle Welcome Lights (projected glow pools beside left & right doors)
- * 3. Tire Sidewall Accent Rings (around all 4 KP01..KP04 wheel centers)
+ * 1. Puddle Welcome Lights (projected glow pools beside left & right doors)
+ * 2. Tire Sidewall Accent Rings (around all 4 KP01..KP04 wheel centers)
  */
 export function buildExteriorBespokeExtras(skeleton: VehicleSkeleton24 | null, bespoke: BespokeConfig): THREE.Group {
   const group = new THREE.Group();
@@ -268,30 +267,8 @@ export function buildExteriorBespokeExtras(skeleton: VehicleSkeleton24 | null, b
   if (!skeleton) return group;
 
   const hw = skeleton.metrics.body_width_m * 0.5 + 0.032;
-  const len = skeleton.metrics.length_m * 0.72;
-  const doorHinge = kpVec(skeleton, "KP17", [-0.95, 0.6, 0.6]);
 
-  // 1. Hand-Painted Coachline (Zero textures, pure anchor-mapped line geometry)
-  if (bespoke.coachline.enabled) {
-    const lineH = bespoke.coachline.thickness === "bold" ? 0.032 : bespoke.coachline.thickness === "medium" ? 0.02 : 0.011;
-    const coachMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(bespoke.coachline.color),
-      emissive: new THREE.Color(bespoke.coachline.color),
-      emissiveIntensity: 0.35,
-      metalness: 0.8,
-      roughness: 0.2,
-    });
-    const yOffsets = bespoke.coachline.style === "double" ? [0.16, 0.11] : [0.15];
-    for (const side of [-1, 1]) {
-      for (const dy of yOffsets) {
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.012, lineH, len), coachMat);
-        stripe.position.set(side * hw, doorHinge.y + dy, 0.0);
-        group.add(stripe);
-      }
-    }
-  }
-
-  // 2. Puddle Welcome Lights (projected onto showroom turntable beside doors)
+  // 1. Puddle Welcome Lights (projected onto showroom turntable beside doors)
   if (bespoke.puddleLights) {
     const puddleMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color(bespoke.ambientLightColor || "#38bdf8"),
@@ -307,16 +284,16 @@ export function buildExteriorBespokeExtras(skeleton: VehicleSkeleton24 | null, b
     }
   }
 
-  // 3. Tire Sidewall Accent Rings
+  // 2. Tire Sidewall Accent Rings
   if (bespoke.tireSidewall === "accent_stripe") {
     const ringMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(bespoke.coachline.color || "#d4af37"),
+      color: new THREE.Color(bespoke.caliperColor || "#d4af37"),
       side: THREE.DoubleSide,
     });
     for (const kpId of ["KP01", "KP02", "KP03", "KP04"]) {
       const wp = kpVec(skeleton, kpId, [0, 0.35, 0]);
       const side = wp.x < 0 ? -1 : 1;
-      const ring = new THREE.Mesh(new THREE.RingGeometry(wp.y * 0.72, wp.y * 0.80, 28), ringMat);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(wp.y * 0.72, wp.y * 0.80, 32), ringMat);
       ring.rotation.y = Math.PI / 2;
       ring.position.set(wp.x + side * 0.155, wp.y, wp.z);
       group.add(ring);

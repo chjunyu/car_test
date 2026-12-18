@@ -117,41 +117,63 @@ export function Vehicle3DViewer({
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 1.22;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
     // Studio IBL Reflection Map (gives real glossy clearcoat showroom reflections!)
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
     scene.environment = envTex;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
-    controls.minDistance = 2.6;
+    controls.minDistance = 2.5;
     controls.maxDistance = 14.0;
     controls.maxPolarAngle = Math.PI * 0.49;
-    controls.target.set(0, 0.78, 0);
+    controls.target.set(0, 0.76, 0);
 
-    // Luxury Showroom Lighting
-    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x0f172a, 0.9));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.0);
-    keyLight.position.set(6, 11, 7);
+    // Luxury Showroom Lighting with Real-Time Soft Shadows
+    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x0f172a, 0.85));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.3);
+    keyLight.position.set(5.5, 11, 6.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 2048;
+    keyLight.shadow.mapSize.height = 2048;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.camera.near = 2;
+    keyLight.shadow.camera.far = 26;
+    keyLight.shadow.camera.left = -5;
+    keyLight.shadow.camera.right = 5;
+    keyLight.shadow.camera.top = 5;
+    keyLight.shadow.camera.bottom = -5;
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.1);
-    rimLight.position.set(-7, 5, -6);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.25);
+    rimLight.position.set(-7, 5.5, -6);
     scene.add(rimLight);
 
-    // Luxury Circular Showroom Turntable Plinth (inspired by Reference Image 1)
+    // Luxury Circular Showroom Turntable Plinth
     const plinth = new THREE.Mesh(
       new THREE.CylinderGeometry(3.8, 4.0, 0.12, 64),
-      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.15 })
+      new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.16, metalness: 0.12 })
     );
     plinth.position.y = -0.06;
+    plinth.receiveShadow = true;
     scene.add(plinth);
+
+    // Soft under-car contact shadow (grounds the car realistically on the white turntable)
+    const contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.35, 5.0),
+      new THREE.MeshBasicMaterial({ color: 0x05070b, transparent: true, opacity: 0.42, depthWrite: false })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.008;
+    scene.add(contactShadow);
 
     const plinthRing = new THREE.Mesh(
       new THREE.RingGeometry(3.82, 3.92, 64),
@@ -319,8 +341,10 @@ export function Vehicle3DViewer({
         gltf.scene.traverse((obj) => {
           obj.userData.basePos = obj.position.clone();
           if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
             const orig = obj.material;
-            // Upgrade to MeshPhysicalMaterial with clearcoat for showroom paint finish
+            const isTire = obj.name === "part_wheels";
             const phys = new THREE.MeshPhysicalMaterial({
               color: orig.color.clone(),
               metalness: orig.metalness,
@@ -328,8 +352,10 @@ export function Vehicle3DViewer({
               emissive: orig.emissive.clone(),
               transparent: orig.transparent,
               opacity: orig.opacity,
-              clearcoat: obj.name.startsWith("part_wheel") ? 0.0 : 0.85,
-              clearcoatRoughness: 0.1,
+              clearcoat: isTire ? 0.0 : 1.0,
+              clearcoatRoughness: isTire ? 0.9 : 0.04,
+              reflectivity: 1.0,
+              envMapIntensity: isTire ? 0.5 : 1.8,
               side: THREE.DoubleSide,
             });
             obj.material = phys;

@@ -23,13 +23,6 @@ export type AudioGrillePattern = "honeycomb" | "spiral" | "concentric";
 export interface BespokeConfig {
   // 1. Exterior
   baseMode: "original" | "ai_generated";
-  coachline: {
-    enabled: boolean;
-    style: "single" | "double";
-    thickness: "thin" | "medium" | "bold";
-    color: string;
-    motif: "none" | "bio_wing" | "diamond";
-  };
 
   // 2. Exterior Options
   wheelStyle: WheelStyle;
@@ -67,13 +60,6 @@ export interface BespokeConfig {
 
 export const DEFAULT_BESPOKE_CONFIG: BespokeConfig = {
   baseMode: "ai_generated",
-  coachline: {
-    enabled: true,
-    style: "single",
-    thickness: "medium",
-    color: "#D4AF37",
-    motif: "bio_wing",
-  },
   wheelStyle: "multi_spoke",
   wheelSize: 21,
   rimFinish: "bronze",
