@@ -100,26 +100,38 @@ class ColabRuntimeState:
         if vlm_endpoint:
             self.vlm_endpoint = vlm_endpoint.rstrip("/")
         self.last_heartbeat = datetime.now(timezone.utc)
-        st = self.status()
+        st = {
+            "sd_endpoint": self.sd_endpoint,
+            "vlm_endpoint": self.vlm_endpoint,
+            "last_heartbeat": self.last_heartbeat.isoformat(),
+            "force_fallback": self.force_fallback,
+            "colab_online": not self.force_fallback and bool(self.sd_endpoint or self.vlm_endpoint),
+        }
         if supabase_client.enabled:
-            supabase_client.save_colab_settings(
-                {
-                    "sd_endpoint": self.sd_endpoint,
-                    "vlm_endpoint": self.vlm_endpoint,
-                    "last_heartbeat": st["last_heartbeat"],
-                    "force_fallback": self.force_fallback,
-                }
-            )
+            try:
+                supabase_client.save_colab_settings(
+                    {
+                        "sd_endpoint": self.sd_endpoint,
+                        "vlm_endpoint": self.vlm_endpoint,
+                        "last_heartbeat": st["last_heartbeat"],
+                        "force_fallback": self.force_fallback,
+                    }
+                )
+            except Exception:
+                pass
         return st
 
     def _sync_from_supabase(self) -> None:
         if not supabase_client.enabled:
             return
-        remote = supabase_client.get_colab_settings()
+        try:
+            remote = supabase_client.get_colab_settings()
+        except Exception:
+            return
         if not remote:
             return
-        self.sd_endpoint = remote.get("sd_endpoint")
-        self.vlm_endpoint = remote.get("vlm_endpoint")
+        self.sd_endpoint = remote.get("sd_endpoint") or self.sd_endpoint
+        self.vlm_endpoint = remote.get("vlm_endpoint") or self.vlm_endpoint
         self.force_fallback = bool(remote.get("force_fallback", False))
         hb = remote.get("last_heartbeat")
         if hb:
@@ -130,7 +142,7 @@ class ColabRuntimeState:
 
     def is_colab_online(self) -> bool:
         self._sync_from_supabase()
-        if self.force_fallback or not self.last_heartbeat or not self.sd_endpoint:
+        if self.force_fallback or not self.last_heartbeat or not (self.sd_endpoint or self.vlm_endpoint):
             return False
         age = (datetime.now(timezone.utc) - self.last_heartbeat).total_seconds()
         return age <= settings.colab_heartbeat_ttl_seconds

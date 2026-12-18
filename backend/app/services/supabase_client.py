@@ -29,7 +29,13 @@ class SupabaseRestClient:
 
     @property
     def enabled(self) -> bool:
-        return bool(self._base_url and self._service_key)
+        if not (self._base_url and self._service_key):
+            return False
+        lower_url = self._base_url.lower()
+        lower_key = self._service_key.lower()
+        if "your_project" in lower_url or "your-project" in lower_url or "your-supabase" in lower_key:
+            return False
+        return True
 
     def _client(self) -> httpx.Client:
         return httpx.Client(base_url=self._base_url, timeout=15.0, transport=self._transport)
