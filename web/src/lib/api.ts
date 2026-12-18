@@ -68,6 +68,29 @@ export interface SkeletonMatchResult {
   metrics: Record<string, number>;
 }
 
+export interface AnchorModSuggestion {
+  visual_feature: string;
+  target_part_id: string;
+  target_part_label: string;
+  anchor_kp: string;
+  modification_zh: string;
+  suggested_hex?: string | null;
+}
+
+export interface VisionReport {
+  subject_type: "animal" | "anime_character" | "mythical_creature" | "hybrid";
+  species_or_character: string;
+  summary_zh: string;
+  appearance_details: string;
+  pose_and_expression: string;
+  background_env: string;
+  style_modality: "photorealistic" | "anime_2d" | "3d_render" | "illustration";
+  anime_tags: string[];
+  embedding_model: string;
+  extractor_used: string;
+  anchor_mod_plan: AnchorModSuggestion[];
+}
+
 export interface AnalyzeCreatureResponse {
   upload_id: string;
   creature: CreatureProfile;
@@ -77,6 +100,7 @@ export interface AnalyzeCreatureResponse {
   estimated_price: number;
   anchors_5?: CreatureAnchors5 | null;
   skeleton_match?: SkeletonMatchResult | null;
+  vision_report?: VisionReport | null;
 }
 
 export async function fetchAnchors24Catalog(): Promise<Record<string, VehicleSkeleton24>> {

@@ -136,6 +136,29 @@ class RedesignPartResponse(BaseModel):
     design_summary: str
 
 
+class AnchorModSuggestion(BaseModel):
+    visual_feature: str
+    target_part_id: str
+    target_part_label: str
+    anchor_kp: str
+    modification_zh: str
+    suggested_hex: str | None = None
+
+
+class VisionReport(BaseModel):
+    subject_type: Literal["animal", "anime_character", "mythical_creature", "hybrid"] = "animal"
+    species_or_character: str
+    summary_zh: str
+    appearance_details: str
+    pose_and_expression: str
+    background_env: str
+    style_modality: Literal["photorealistic", "anime_2d", "3d_render", "illustration"] = "photorealistic"
+    anime_tags: list[str] = Field(default_factory=list)
+    embedding_model: str = "siglip-so400m + dinov2-base"
+    extractor_used: str = "local_vision_fallback"
+    anchor_mod_plan: list[AnchorModSuggestion] = Field(default_factory=list)
+
+
 class AnalyzeCreatureResponse(BaseModel):
     upload_id: str
     creature: CreatureProfile
@@ -145,6 +168,7 @@ class AnalyzeCreatureResponse(BaseModel):
     estimated_price: float
     anchors_5: CreatureAnchors5 | None = None
     skeleton_match: SkeletonMatchResult | None = None
+    vision_report: VisionReport | None = None
 
 
 class GenerateConceptRequest(BaseModel):

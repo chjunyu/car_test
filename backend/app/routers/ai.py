@@ -18,12 +18,12 @@ from app.models.schemas import (
 )
 from app.services.ai_pipeline import (
     ai_jobs_store,
-    analyze_creature_heuristic,
     build_sd_prompt,
     dispatch_generation_job,
     persist_creature_upload,
 )
 from app.services.skeleton_24 import skeleton_24_service
+from app.services.vision_extractor import extract_vision_features
 from app.services.weight_engine import weight_engine
 
 router = APIRouter(prefix="/ai", tags=["AI Engine"])
@@ -171,10 +171,12 @@ async def analyze_creature(
         raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image exceeds 10MB")
 
     filename = file.filename or "creature.png"
-    creature = analyze_creature_heuristic(filename, content, creature_hint)
+    creature, vision_report = extract_vision_features(filename, content, creature_hint)
     upload_id = persist_creature_upload(user.id, filename, content, file.content_type or "image/png", creature)
     vehicle_config, aero_metrics, price = weight_engine.recommend(creature.traits, creature.palette)
-    anchors_5, skeleton_match = skeleton_24_service.build_five_anchors(creature, content)
+    anchors_5, skeleton_match = skeleton_24_service.build_five_anchors(
+        creature, content, modality=vision_report.style_modality
+    )
     prompt = build_sd_prompt(creature, vehicle_config.chassis_id)
 
     return AnalyzeCreatureResponse(
@@ -186,6 +188,7 @@ async def analyze_creature(
         estimated_price=price,
         anchors_5=anchors_5,
         skeleton_match=skeleton_match,
+        vision_report=vision_report,
     )
 
 
