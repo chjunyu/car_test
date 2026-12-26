@@ -986,8 +986,8 @@ function applyLiveVisuals(
       );
     }
 
-    if (obj.name === "part_door_left") obj.rotation.y = -doorRad;
-    else if (obj.name === "part_door_right") obj.rotation.y = doorRad;
+    if (obj.name === "part_door_left" || obj.name === "part_rear_door_left") obj.rotation.y = -doorRad;
+    else if (obj.name === "part_door_right" || obj.name === "part_rear_door_right") obj.rotation.y = doorRad;
 
     // Apply per-part 3D geometry scale or wheel size scale
     if (override?.scale && override.scale.length === 3) {
@@ -1002,8 +1002,9 @@ function applyLiveVisuals(
     if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
       const mat = obj.material;
       const isSelected = selectedPartId === obj.name;
+      const isRearDoor = obj.name === "part_rear_door_left" || obj.name === "part_rear_door_right";
 
-      if (meta?.paintable) {
+      if (meta?.paintable || isRearDoor) {
         mat.color.copy(bodyPaintColor);
         mat.metalness = config.paint.metallic;
         mat.roughness = config.paint.roughness;

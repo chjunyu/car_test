@@ -537,19 +537,47 @@ def build_detachable_car(spec: dict[str, Any]) -> list[dict[str, Any]]:
         wheel_arch_trim.add_wheel_arch(-1.0, -wx, wr, wz, wr)
         wheel_arch_trim.add_wheel_arch(1.0, wx, wr, wz, wr)
 
-    # Contoured Curved Doors (NO MORE RECTANGULAR BRICKS!)
-    door_len = spec.get("door_len", 1.08)
+    # Contoured Curved Doors — True 2-Door (Coupe/Supercar) vs 4-Door (SUV/Sedan/Pickup)!
+    num_doors = spec.get("num_doors", 2)
     door_hz = spec["door_hinge_z"]
-    door_yb, door_yt, _, _ = sample_profile(bsec, door_hz - door_len * 0.5)
-    door_y = (door_yb + door_yt) * 0.5
     door_l, door_r = MeshBuilder(), MeshBuilder()
-    door_l.add_curved_door_panel(bsec, -1.0, door_hz, door_len, -hw, door_y, steps=10)
-    door_r.add_curved_door_panel(bsec, 1.0, door_hz, door_len, hw, door_y, steps=10)
+    rear_door_l, rear_door_r = MeshBuilder(), MeshBuilder()
+
+    if num_doors == 4:
+        front_len = spec.get("front_door_len", 0.88)
+        rear_len = spec.get("rear_door_len", 0.78)
+        seam_gap = 0.025
+        rear_hz = door_hz - front_len - seam_gap
+        door_len = front_len
+
+        door_yb, door_yt, _, _ = sample_profile(bsec, door_hz - front_len * 0.5)
+        door_y = (door_yb + door_yt) * 0.5
+        door_l.add_curved_door_panel(bsec, -1.0, door_hz, front_len, -hw, door_y, steps=8)
+        door_r.add_curved_door_panel(bsec, 1.0, door_hz, front_len, hw, door_y, steps=8)
+
+        rdoor_yb, rdoor_yt, _, _ = sample_profile(bsec, rear_hz - rear_len * 0.5)
+        rdoor_y = (rdoor_yb + rdoor_yt) * 0.5
+        rear_door_l.add_curved_door_panel(bsec, -1.0, rear_hz, rear_len, -hw, rdoor_y, steps=8)
+        rear_door_r.add_curved_door_panel(bsec, 1.0, rear_hz, rear_len, hw, rdoor_y, steps=8)
+    else:
+        door_len = spec.get("door_len", 1.08)
+        door_yb, door_yt, _, _ = sample_profile(bsec, door_hz - door_len * 0.5)
+        door_y = (door_yb + door_yt) * 0.5
+        rdoor_y, rear_hz, rear_len, rdoor_yt = door_y, door_hz, 0.0, door_yt
+        door_l.add_curved_door_panel(bsec, -1.0, door_hz, door_len, -hw, door_y, steps=10)
+        door_r.add_curved_door_panel(bsec, 1.0, door_hz, door_len, hw, door_y, steps=10)
 
     door_handles, side_molding, side_skirts, side_mirrors = MeshBuilder(), MeshBuilder(), MeshBuilder(), MeshBuilder()
     for side in (-1.0, 1.0):
+        # Front door handle
         door_handles.add_box(side * (hw + 0.025), door_yt - 0.14, door_hz - door_len * 0.78, 0.028, 0.032, 0.16)
-        side_molding.add_box(side * (hw + 0.018), door_yb + 0.12, door_hz - door_len * 0.5, 0.024, 0.04, door_len * 0.92)
+        if num_doors == 4:
+            # Rear door handle + crisp dark B-pillar vertical door-split seam
+            door_handles.add_box(side * (hw + 0.025), rdoor_yt - 0.14, rear_hz - rear_len * 0.78, 0.028, 0.032, 0.16)
+            total_span = door_len + rear_len + 0.025
+            side_molding.add_box(side * (hw + 0.018), door_yb + 0.12, door_hz - total_span * 0.5, 0.024, 0.04, total_span * 0.94)
+        else:
+            side_molding.add_box(side * (hw + 0.018), door_yb + 0.12, door_hz - door_len * 0.5, 0.024, 0.04, door_len * 0.92)
         side_skirts.add_box(side * (hw - 0.02), door_yb + 0.01, (zf + zr) * 0.5, 0.10, 0.065, abs(zf - zr) - wr * 2.15)
         # Mirror stalk + sculpted mirror housing seated at A-pillar base
         side_mirrors.add_box(side * (hw + 0.02), door_yt + 0.04, door_hz - 0.08, 0.09, 0.035, 0.05)
@@ -701,6 +729,8 @@ def build_detachable_car(spec: dict[str, Any]) -> list[dict[str, Any]]:
         {"name": "part_wheel_arch_trim", "mesh": wheel_arch_trim, "color": dark_trim, "metallic": 0.3, "roughness": 0.55},
         {"name": "part_door_left", "mesh": door_l, "color": paint_rgba, "metallic": m_met, "roughness": m_rough, "translation": [-hw, door_y, door_hz]},
         {"name": "part_door_right", "mesh": door_r, "color": paint_rgba, "metallic": m_met, "roughness": m_rough, "translation": [hw, door_y, door_hz]},
+        {"name": "part_rear_door_left", "mesh": rear_door_l, "color": paint_rgba, "metallic": m_met, "roughness": m_rough, "translation": [-hw, rdoor_y, rear_hz]},
+        {"name": "part_rear_door_right", "mesh": rear_door_r, "color": paint_rgba, "metallic": m_met, "roughness": m_rough, "translation": [hw, rdoor_y, rear_hz]},
         {"name": "part_door_handles", "mesh": door_handles, "color": chrome_rgba, "metallic": 0.94, "roughness": 0.15},
         {"name": "part_side_molding", "mesh": side_molding, "color": dark_trim, "metallic": 0.5, "roughness": 0.35},
         {"name": "part_side_skirts", "mesh": side_skirts, "color": dark_trim, "metallic": 0.4, "roughness": 0.4},
@@ -787,7 +817,7 @@ CAR_SPECS: dict[str, dict[str, Any]] = {
         "front_z": 2.35, "rear_z": -2.35, "wheel_radius": 0.44, "wheel_width": 0.30, "wheel_track": 0.88,
         "wheel_z_front": 1.42, "wheel_z_rear": -1.42, "splitter_y": 0.36, "headlight_y": 0.98, "taillight_y": 0.92,
         "has_spoiler": False, "spoiler_y": 1.96, "has_roof_rails": True, "has_exhaust": True, "has_rear_wiper": True, "has_mud_flaps": True,
-        "door_y": 0.86, "door_h": 0.62, "door_hinge_z": 0.75,
+        "num_doors": 4, "door_y": 0.86, "door_h": 0.62, "door_hinge_z": 0.82, "front_door_len": 0.86, "rear_door_len": 0.82,
         "body_sections": [
             (-2.35, 0.42, 1.24, 0.96, 0.95), (-1.40, 0.38, 1.26, 0.99, 0.97), (0.90, 0.38, 1.24, 0.99, 0.97),
             (2.20, 0.40, 1.16, 0.96, 0.94), (2.35, 0.42, 1.12, 0.93, 0.90),
@@ -802,7 +832,7 @@ CAR_SPECS: dict[str, dict[str, Any]] = {
         "front_z": 2.65, "rear_z": -2.65, "wheel_radius": 0.45, "wheel_width": 0.32, "wheel_track": 0.91,
         "wheel_z_front": 1.65, "wheel_z_rear": -1.58, "splitter_y": 0.38, "headlight_y": 0.96, "taillight_y": 1.20,
         "lightbar": True, "has_spoiler": False, "spoiler_y": 1.38, "has_roof_rails": True, "has_exhaust": False, "has_rear_wiper": False, "has_mud_flaps": True,
-        "door_y": 0.86, "door_h": 0.56, "door_hinge_z": 0.95,
+        "num_doors": 4, "door_y": 0.86, "door_h": 0.56, "door_hinge_z": 1.05, "front_door_len": 0.96, "rear_door_len": 0.90,
         "body_sections": [
             (-2.65, 0.46, 1.32, 1.01, 0.96), (-0.80, 0.38, 1.26, 1.03, 0.98), (1.10, 0.38, 1.18, 1.03, 0.98),
             (2.45, 0.42, 1.02, 0.98, 0.92), (2.65, 0.45, 0.96, 0.94, 0.88),
@@ -816,7 +846,7 @@ CAR_SPECS: dict[str, dict[str, Any]] = {
         "front_z": 2.22, "rear_z": -2.22, "wheel_radius": 0.37, "wheel_width": 0.26, "wheel_track": 0.83,
         "wheel_z_front": 1.34, "wheel_z_rear": -1.32, "splitter_y": 0.25, "headlight_y": 0.84, "taillight_y": 0.96,
         "has_spoiler": False, "spoiler_y": 1.58, "has_roof_rails": True, "has_exhaust": False, "has_rear_wiper": True, "has_mud_flaps": True,
-        "door_y": 0.72, "door_h": 0.56, "door_hinge_z": 0.78, "door_len": 1.35,
+        "num_doors": 4, "door_y": 0.72, "door_h": 0.56, "door_hinge_z": 0.84, "front_door_len": 0.86, "rear_door_len": 0.78,
         "body_sections": [
             (-2.22, 0.32, 1.04, 0.88, 0.82), (-1.55, 0.27, 1.08, 0.93, 0.88), (-0.40, 0.25, 1.04, 0.93, 0.88),
             (0.85, 0.25, 0.98, 0.92, 0.87), (1.75, 0.27, 0.88, 0.88, 0.80), (2.22, 0.30, 0.76, 0.78, 0.66),
@@ -831,7 +861,7 @@ CAR_SPECS: dict[str, dict[str, Any]] = {
         "front_z": 2.34, "rear_z": -2.34, "wheel_radius": 0.35, "wheel_width": 0.25, "wheel_track": 0.83,
         "wheel_z_front": 1.40, "wheel_z_rear": -1.40, "splitter_y": 0.20, "headlight_y": 0.68, "taillight_y": 0.82,
         "has_spoiler": False, "spoiler_y": 0.96, "has_roof_rails": False, "has_exhaust": True, "has_rear_wiper": False, "has_mud_flaps": False,
-        "door_y": 0.62, "door_h": 0.48, "door_hinge_z": 0.78, "door_len": 1.38,
+        "num_doors": 4, "door_y": 0.62, "door_h": 0.48, "door_hinge_z": 0.88, "front_door_len": 0.88, "rear_door_len": 0.82,
         "body_sections": [
             (-2.34, 0.26, 0.92, 0.88, 0.82), (-1.55, 0.21, 0.96, 0.93, 0.88), (0.00, 0.20, 0.94, 0.93, 0.88),
             (1.10, 0.20, 0.86, 0.92, 0.86), (1.90, 0.21, 0.74, 0.86, 0.76), (2.34, 0.23, 0.60, 0.76, 0.64),

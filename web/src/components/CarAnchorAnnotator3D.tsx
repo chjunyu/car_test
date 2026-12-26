@@ -309,6 +309,8 @@ function applyBodyVisuals(carRoot: THREE.Group, primaryHex: string, xray: boolea
     "part_rear_fender",
     "part_door_left",
     "part_door_right",
+    "part_rear_door_left",
+    "part_rear_door_right",
     "part_side_mirrors",
     "part_fuel_door",
     "part_trunk_lid",
