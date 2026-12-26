@@ -7,13 +7,14 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+import httpx
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from PIL import Image
 from pydantic import BaseModel, Field
 
-from app.services.ai_pipeline import extract_dominant_palette
+from app.services.ai_pipeline import colab_state, extract_dominant_palette
 from app.services.skeleton_24 import skeleton_24_service
 
 
@@ -21,6 +22,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 DATASET_JSON_PATH = DATA_DIR / "car_dataset.json"
 DATASET_XLSX_PATH = DATA_DIR / "car_dataset.xlsx"
 UPLOADS_DIR = DATA_DIR / "dataset_uploads"
+GENERATED_GLBS_DIR = DATA_DIR / "generated_glbs"
 
 ANGLE_SLOTS = ("front", "rear", "side_left", "side_right", "front_34", "top_roof")
 
@@ -135,6 +137,7 @@ class CarDatasetRecord(BaseModel):
     secondary_hex: str = "#1E293B"
     base_chassis_id: str = "chassis_porsche_911"
     glb_url: str = "/assets/cars/porsche_911_gt3.glb"
+    reconstruction_source: str = "local_archetype_fallback"
     image_filename: str = ""
     angle_images: dict[str, str] = Field(default_factory=dict)
     angle_coverage_pct: float = 0.0
@@ -407,6 +410,33 @@ def generate_initial_car_record(
             pass
 
     coverage_pct = round((len(uploaded_angles) / len(ANGLE_SLOTS)) * 100.0, 1)
+    glb_url = CHASSIS_GLB_MAP.get(chassis_id, "/assets/cars/crossover_suv.glb")
+    reconstruction_source = "local_archetype_fallback"
+
+    # Attempt real multi-view 3D reconstruction via live Colab Hunyuan3D-2mv GPU server
+    colab_url = colab_state.sd_endpoint or colab_state.vlm_endpoint
+    if colab_url and not colab_state.force_fallback and angle_files:
+        try:
+            multipart_files = [
+                (angle_key, (fname, data, "image/png"))
+                for angle_key, (fname, data) in angle_files.items()
+                if data
+            ]
+            target_len = round(max(3.8, min(5.6, metrics["aspect_ratio"] * metrics["roof_height_m"])), 2)
+            with httpx.Client(timeout=180.0) as client:
+                resp = client.post(
+                    f"{colab_url.rstrip('/')}/generate/multiview-3d",
+                    files=multipart_files,
+                    data={"target_length_m": str(target_len)},
+                )
+            if resp.status_code == 200 and resp.content[:4] == b"glTF":
+                GENERATED_GLBS_DIR.mkdir(parents=True, exist_ok=True)
+                glb_filename = f"{record_id}.glb"
+                (GENERATED_GLBS_DIR / glb_filename).write_bytes(resp.content)
+                glb_url = f"http://localhost:8000/api/v1/dataset/models/{glb_filename}"
+                reconstruction_source = "colab_hunyuan3d_2mv"
+        except Exception:
+            pass
 
     return CarDatasetRecord(
         record_id=record_id,
@@ -418,7 +448,8 @@ def generate_initial_car_record(
         primary_hex=palette[0] if palette else "#E2E8F0",
         secondary_hex=palette[1] if len(palette) > 1 else "#1E293B",
         base_chassis_id=chassis_id,
-        glb_url=CHASSIS_GLB_MAP.get(chassis_id, "/assets/cars/porsche_911_gt3.glb"),
+        glb_url=glb_url,
+        reconstruction_source=reconstruction_source,
         image_filename=primary_filename,
         angle_images=angle_images,
         angle_coverage_pct=coverage_pct,
@@ -428,7 +459,11 @@ def generate_initial_car_record(
         roof_height_m=metrics["roof_height_m"],
         aspect_ratio=metrics["aspect_ratio"],
         verified=False,
-        notes=f"Uploaded {len(uploaded_angles)}/6 camera angles ({coverage_pct}% coverage). Review & verify all 49 exterior anchors.",
+        notes=(
+            f"Reconstructed via Colab Hunyuan3D-2mv from {len(uploaded_angles)}/6 views ({coverage_pct}% coverage)."
+            if reconstruction_source == "colab_hunyuan3d_2mv"
+            else f"Uploaded {len(uploaded_angles)}/6 views ({coverage_pct}% coverage). Local archetype preview — connect Colab Hunyuan3D-2mv for real photo-to-3D mesh."
+        ),
         anchors=anchors,
     )
 

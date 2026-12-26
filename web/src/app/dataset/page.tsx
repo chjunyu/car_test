@@ -554,7 +554,22 @@ export default function CarDatasetStudioPage() {
         <div className="space-y-4 lg:col-span-5">
           <div className="glass-panel space-y-3 rounded-2xl p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-white">2. 3D 模型 &amp; 49 项细粒度锚点预览</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-bold text-white">2. 3D 模型 &amp; 49 项细粒度锚点预览</h2>
+                {draft && (
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                      draft.reconstruction_source === "colab_hunyuan3d_2mv"
+                        ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
+                        : "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30"
+                    }`}
+                  >
+                    {draft.reconstruction_source === "colab_hunyuan3d_2mv"
+                      ? "✓ Colab Hunyuan3D-2mv 实拍重建"
+                      : "本地轮廓预览（连接 Colab 可启用 Hunyuan3D-2mv 真 3D）"}
+                  </span>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setXray((v) => !v)}

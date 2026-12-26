@@ -529,6 +529,7 @@ export interface CarDatasetRecord {
   secondary_hex: string;
   base_chassis_id: string;
   glb_url: string;
+  reconstruction_source?: string;
   image_filename: string;
   angle_images: Record<string, string>;
   angle_coverage_pct: number;

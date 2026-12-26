@@ -302,8 +302,13 @@ function applyBodyVisuals(carRoot: THREE.Group, primaryHex: string, xray: boolea
   ]);
   carRoot.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh) || !(obj.material instanceof THREE.MeshStandardMaterial)) return;
-    if (paintParts.has(obj.name)) {
+    const isProceduralPart = obj.name.startsWith("part_");
+    if (paintParts.has(obj.name) || (!isProceduralPart && !obj.material.map)) {
       obj.material.color.copy(paint);
+      if (!isProceduralPart) {
+        obj.material.metalness = 0.72;
+        obj.material.roughness = 0.24;
+      }
     }
     if (xray) {
       obj.material.transparent = true;

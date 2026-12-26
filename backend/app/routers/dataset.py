@@ -99,3 +99,15 @@ async def export_dataset_excel() -> Response:
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={"Content-Disposition": 'attachment; filename="biomorph_car_dataset.xlsx"'},
     )
+
+
+@router.get("/models/{filename}")
+async def serve_reconstructed_glb(filename: str) -> Response:
+    """Serve a Colab Hunyuan3D-2mv reconstructed .glb file saved in backend/app/data/generated_glbs/."""
+    from app.services.car_dataset import GENERATED_GLBS_DIR
+
+    safe_name = filename.replace("/", "").replace("\\", "").replace("..", "")
+    target = GENERATED_GLBS_DIR / safe_name
+    if not target.exists() or not target.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Reconstructed GLB model not found")
+    return Response(content=target.read_bytes(), media_type="model/gltf-binary")
