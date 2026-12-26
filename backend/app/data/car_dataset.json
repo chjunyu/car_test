@@ -1,0 +1,917 @@
+[
+  {
+    "record_id": "car_dcbf58e0",
+    "created_at": "2026-12-26T16:51:52.618345+00:00",
+    "brand": "nissan",
+    "model_name": "G63",
+    "vehicle_type": "offroad",
+    "body_style": "standard",
+    "year": 2021,
+    "primary_hex": "#043775",
+    "secondary_hex": "#1E293B",
+    "base_chassis_id": "chassis_mercedes_g63",
+    "glb_url": "/assets/cars/mercedes_g63.glb",
+    "reconstruction_source": "local_archetype_fallback",
+    "image_filename": "1-nissan2.jpg",
+    "angle_images": {
+      "front": "1-nissan4.jpg",
+      "rear": "1-nissan5.jpg",
+      "side_left": "1—nissan1.jpg",
+      "side_right": "1-nissan3.jpg",
+      "front_34": "1-nissan2.jpg",
+      "top_roof": "1-nissan-6.jpg"
+    },
+    "angle_coverage_pct": 100.0,
+    "image_aspect_ratio": 1.772,
+    "wheelbase_m": 2.773,
+    "body_width_m": 2.0,
+    "roof_height_m": 1.97,
+    "aspect_ratio": 2.421,
+    "verified": true,
+    "notes": "Uploaded 6/6 views (100.0% coverage). Local archetype preview — connect Colab Hunyuan3D-2mv for real photo-to-3D mesh.",
+    "anchors": [
+      {
+        "id": "F01",
+        "name": "Hood / Bonnet",
+        "label_zh": "引擎盖 / 车盖",
+        "label_en": "Hood / Bonnet",
+        "zone": "front",
+        "group": "front_body",
+        "xyz": [
+          0.0,
+          1.326,
+          1.457
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F02",
+        "name": "Front Bumper",
+        "label_zh": "前保险杠",
+        "label_en": "Front Bumper",
+        "zone": "front",
+        "group": "front_body",
+        "xyz": [
+          0.0,
+          0.546,
+          2.326
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F03",
+        "name": "Front Lip / Splitter",
+        "label_zh": "前唇 / 下扰流板",
+        "label_en": "Front Lip / Splitter",
+        "zone": "front",
+        "group": "front_aero",
+        "xyz": [
+          0.0,
+          0.234,
+          2.397
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F04",
+        "name": "Grille",
+        "label_zh": "进气格栅 / 中网",
+        "label_en": "Grille",
+        "zone": "front",
+        "group": "front_body",
+        "xyz": [
+          0.0,
+          0.702,
+          2.35
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F05",
+        "name": "Emblem / Badge",
+        "label_zh": "车标 / Logo",
+        "label_en": "Emblem / Badge",
+        "zone": "front",
+        "group": "front_trim",
+        "xyz": [
+          0.0,
+          0.975,
+          2.303
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F06",
+        "name": "Front License Plate",
+        "label_zh": "前牌照框 / 车牌",
+        "label_en": "Front License Plate",
+        "zone": "front",
+        "group": "front_trim",
+        "xyz": [
+          0.0,
+          0.468,
+          2.373
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F07",
+        "name": "Headlights",
+        "label_zh": "前大灯",
+        "label_en": "Headlights",
+        "zone": "front",
+        "group": "lights",
+        "xyz": [
+          -0.713,
+          0.936,
+          2.162
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F08",
+        "name": "DRL",
+        "label_zh": "日间行车灯 (DRL)",
+        "label_en": "DRL",
+        "zone": "front",
+        "group": "lights",
+        "xyz": [
+          0.713,
+          0.877,
+          2.209
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F09",
+        "name": "Fog Lights",
+        "label_zh": "前雾灯",
+        "label_en": "Fog Lights",
+        "zone": "front",
+        "group": "lights",
+        "xyz": [
+          -0.752,
+          0.468,
+          2.256
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F10",
+        "name": "Front Turn Signals",
+        "label_zh": "前转向灯",
+        "label_en": "Front Turn Signals",
+        "zone": "front",
+        "group": "lights",
+        "xyz": [
+          0.792,
+          0.858,
+          2.115
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F11",
+        "name": "Front Windshield",
+        "label_zh": "前挡风玻璃",
+        "label_en": "Front Windshield",
+        "zone": "front",
+        "group": "glass",
+        "xyz": [
+          0.0,
+          1.638,
+          0.752
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F12",
+        "name": "Wipers & Washer Nozzles",
+        "label_zh": "雨刮器及喷水嘴",
+        "label_en": "Wipers & Washer Nozzles",
+        "zone": "front",
+        "group": "front_trim",
+        "xyz": [
+          0.0,
+          1.345,
+          1.034
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "F13",
+        "name": "Front Parking Sensors / Camera",
+        "label_zh": "前雷达探头 / 前置摄像头",
+        "label_en": "Front Parking Sensors / Camera",
+        "zone": "front",
+        "group": "sensors",
+        "xyz": [
+          0.218,
+          0.624,
+          2.373
+        ],
+        "equipped": true,
+        "required_angle": "front",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S01",
+        "name": "Front Fender",
+        "label_zh": "前翼子板 / 叶子板",
+        "label_en": "Front Fender",
+        "zone": "side",
+        "group": "side_body",
+        "xyz": [
+          -0.97,
+          1.014,
+          1.363
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S02",
+        "name": "Rear Fender / Quarter Panel",
+        "label_zh": "后翼子板 / 叶子板",
+        "label_en": "Rear Fender / Quarter Panel",
+        "zone": "side",
+        "group": "side_body",
+        "xyz": [
+          -0.98,
+          1.092,
+          -1.363
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S03",
+        "name": "Wheel Arch Trim",
+        "label_zh": "轮眉",
+        "label_en": "Wheel Arch Trim",
+        "zone": "side",
+        "group": "side_trim",
+        "xyz": [
+          -1.0,
+          0.819,
+          1.41
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S04",
+        "name": "Doors (Front / Rear)",
+        "label_zh": "车门（前门 / 后门）",
+        "label_en": "Doors (Front / Rear)",
+        "zone": "side",
+        "group": "doors",
+        "xyz": [
+          -0.97,
+          0.936,
+          0.047
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S05",
+        "name": "Door Handles",
+        "label_zh": "门把手",
+        "label_en": "Door Handles",
+        "zone": "side",
+        "group": "doors",
+        "xyz": [
+          -0.99,
+          1.209,
+          -0.235
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S06",
+        "name": "Side Molding / Trim",
+        "label_zh": "防擦条 / 车身饰条",
+        "label_en": "Side Molding / Trim",
+        "zone": "side",
+        "group": "side_trim",
+        "xyz": [
+          -0.99,
+          0.663,
+          0.047
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S07",
+        "name": "Side Skirts",
+        "label_zh": "侧裙",
+        "label_en": "Side Skirts",
+        "zone": "side",
+        "group": "side_aero",
+        "xyz": [
+          -0.98,
+          0.273,
+          0.047
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S08",
+        "name": "Character Line / Coachline",
+        "label_zh": "腰线 / 装饰细线",
+        "label_en": "Character Line / Coachline",
+        "zone": "side",
+        "group": "side_body",
+        "xyz": [
+          -0.98,
+          1.248,
+          0.376
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S09",
+        "name": "Side Mirrors",
+        "label_zh": "侧后视镜（含转向/盲区灯）",
+        "label_en": "Side Mirrors",
+        "zone": "side",
+        "group": "mirrors",
+        "xyz": [
+          -1.129,
+          1.404,
+          0.705
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S10",
+        "name": "Pillars (A/B/C/D)",
+        "label_zh": "A柱 / B柱 / C柱 / D柱",
+        "label_en": "Pillars (A/B/C/D)",
+        "zone": "side",
+        "group": "pillars",
+        "xyz": [
+          -0.733,
+          1.755,
+          0.188
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S11",
+        "name": "Side Windows & Quarter Glass",
+        "label_zh": "车窗玻璃 + 小三角窗",
+        "label_en": "Side Windows & Quarter Glass",
+        "zone": "side",
+        "group": "glass",
+        "xyz": [
+          -0.812,
+          1.56,
+          -0.094
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S12",
+        "name": "Window Trim",
+        "label_zh": "车窗镀铬 / 黑化压条",
+        "label_en": "Window Trim",
+        "zone": "side",
+        "group": "side_trim",
+        "xyz": [
+          -0.851,
+          1.384,
+          -0.094
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S13",
+        "name": "Fuel Door / Charging Port",
+        "label_zh": "加油口盖 / 充电口盖",
+        "label_en": "Fuel Door / Charging Port",
+        "zone": "side",
+        "group": "side_trim",
+        "xyz": [
+          0.98,
+          1.17,
+          -1.363
+        ],
+        "equipped": true,
+        "required_angle": "side_right",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S14",
+        "name": "Tires",
+        "label_zh": "轮胎",
+        "label_en": "Tires",
+        "zone": "side",
+        "group": "wheels",
+        "xyz": [
+          -0.95,
+          0.546,
+          1.41
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S15",
+        "name": "Rims / Wheels & Center Caps",
+        "label_zh": "轮毂 + 轮毂中心盖",
+        "label_en": "Rims / Wheels & Center Caps",
+        "zone": "side",
+        "group": "wheels",
+        "xyz": [
+          -0.99,
+          0.546,
+          -1.363
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S16",
+        "name": "Brake Calipers & Rotors",
+        "label_zh": "刹车卡钳 & 刹车盘",
+        "label_en": "Brake Calipers & Rotors",
+        "zone": "side",
+        "group": "wheels",
+        "xyz": [
+          -0.911,
+          0.546,
+          1.316
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "S17",
+        "name": "Mud Flaps",
+        "label_zh": "挡泥板",
+        "label_en": "Mud Flaps",
+        "zone": "side",
+        "group": "side_trim",
+        "xyz": [
+          -0.95,
+          0.273,
+          0.987
+        ],
+        "equipped": true,
+        "required_angle": "side_left",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R01",
+        "name": "Trunk Lid / Tailgate",
+        "label_zh": "后备箱盖 / 尾门",
+        "label_en": "Trunk Lid / Tailgate",
+        "zone": "rear",
+        "group": "rear_body",
+        "xyz": [
+          0.0,
+          1.248,
+          -2.162
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R02",
+        "name": "Spoiler / Rear Wing",
+        "label_zh": "尾翼 / 扰流板",
+        "label_en": "Spoiler / Rear Wing",
+        "zone": "rear",
+        "group": "rear_aero",
+        "xyz": [
+          0.0,
+          1.521,
+          -2.209
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R03",
+        "name": "Rear Windshield",
+        "label_zh": "后挡风玻璃",
+        "label_en": "Rear Windshield",
+        "zone": "rear",
+        "group": "glass",
+        "xyz": [
+          0.0,
+          1.638,
+          -1.269
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R04",
+        "name": "Rear Wiper",
+        "label_zh": "后雨刮器",
+        "label_en": "Rear Wiper",
+        "zone": "rear",
+        "group": "rear_trim",
+        "xyz": [
+          0.0,
+          1.404,
+          -1.927
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R05",
+        "name": "Taillights",
+        "label_zh": "尾灯",
+        "label_en": "Taillights",
+        "zone": "rear",
+        "group": "lights",
+        "xyz": [
+          -0.713,
+          1.092,
+          -2.279
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R06",
+        "name": "Brake Lights & CHMSL",
+        "label_zh": "刹车灯 + 高位刹车灯",
+        "label_en": "Brake Lights & CHMSL",
+        "zone": "rear",
+        "group": "lights",
+        "xyz": [
+          0.0,
+          1.755,
+          -1.598
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R07",
+        "name": "Rear Turn Signals",
+        "label_zh": "后转向灯",
+        "label_en": "Rear Turn Signals",
+        "zone": "rear",
+        "group": "lights",
+        "xyz": [
+          0.772,
+          1.092,
+          -2.256
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R08",
+        "name": "Reverse Lights",
+        "label_zh": "倒车灯",
+        "label_en": "Reverse Lights",
+        "zone": "rear",
+        "group": "lights",
+        "xyz": [
+          0.535,
+          1.053,
+          -2.303
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R09",
+        "name": "Rear Fog Light / Reflectors",
+        "label_zh": "后雾灯 / 反光片",
+        "label_en": "Rear Fog Light / Reflectors",
+        "zone": "rear",
+        "group": "lights",
+        "xyz": [
+          -0.653,
+          0.546,
+          -2.326
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R10",
+        "name": "Rear Bumper",
+        "label_zh": "后保险杠",
+        "label_en": "Rear Bumper",
+        "zone": "rear",
+        "group": "rear_body",
+        "xyz": [
+          0.0,
+          0.624,
+          -2.35
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R11",
+        "name": "Rear Diffuser",
+        "label_zh": "后扩散器",
+        "label_en": "Rear Diffuser",
+        "zone": "rear",
+        "group": "rear_aero",
+        "xyz": [
+          0.0,
+          0.273,
+          -2.326
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R12",
+        "name": "Exhaust Pipes / Tips",
+        "label_zh": "排气管 / 尾喉",
+        "label_en": "Exhaust Pipes / Tips",
+        "zone": "rear",
+        "group": "rear_aero",
+        "xyz": [
+          0.455,
+          0.292,
+          -2.373
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R13",
+        "name": "Model Badges / Lettering",
+        "label_zh": "车尾标识 / 车型字母",
+        "label_en": "Model Badges / Lettering",
+        "zone": "rear",
+        "group": "rear_trim",
+        "xyz": [
+          0.0,
+          1.131,
+          -2.303
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R14",
+        "name": "Rear License Plate & Light",
+        "label_zh": "后牌照框 / 车牌 + 牌照灯",
+        "label_en": "Rear License Plate & Light",
+        "zone": "rear",
+        "group": "rear_trim",
+        "xyz": [
+          0.0,
+          0.702,
+          -2.35
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "R15",
+        "name": "Rear Camera & Parking Sensors",
+        "label_zh": "倒车影像摄像头 / 后雷达探头",
+        "label_en": "Rear Camera & Parking Sensors",
+        "zone": "rear",
+        "group": "sensors",
+        "xyz": [
+          0.178,
+          0.819,
+          -2.35
+        ],
+        "equipped": true,
+        "required_angle": "rear",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "T01",
+        "name": "Roof Panel",
+        "label_zh": "车顶面板",
+        "label_en": "Roof Panel",
+        "zone": "roof",
+        "group": "roof_body",
+        "xyz": [
+          0.0,
+          1.95,
+          -0.141
+        ],
+        "equipped": true,
+        "required_angle": "top_roof",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "T02",
+        "name": "Sunroof / Panoramic Roof",
+        "label_zh": "天窗 / 全景天幕",
+        "label_en": "Sunroof / Panoramic Roof",
+        "zone": "roof",
+        "group": "glass",
+        "xyz": [
+          0.0,
+          1.97,
+          0.094
+        ],
+        "equipped": true,
+        "required_angle": "top_roof",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "T03",
+        "name": "Shark Fin / Roof Antenna",
+        "label_zh": "鲨鱼鳍天线 / 传统天线",
+        "label_en": "Shark Fin / Roof Antenna",
+        "zone": "roof",
+        "group": "roof_trim",
+        "xyz": [
+          0.0,
+          2.067,
+          -0.799
+        ],
+        "equipped": true,
+        "required_angle": "top_roof",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      },
+      {
+        "id": "T04",
+        "name": "Roof Rails",
+        "label_zh": "车顶行李架",
+        "label_en": "Roof Rails",
+        "zone": "roof",
+        "group": "roof_trim",
+        "xyz": [
+          -0.574,
+          2.009,
+          -0.188
+        ],
+        "equipped": true,
+        "required_angle": "top_roof",
+        "evidence_status": "observed_from_photo",
+        "verified": false,
+        "note": ""
+      }
+    ]
+  }
+]
