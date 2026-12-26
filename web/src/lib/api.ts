@@ -493,3 +493,85 @@ export async function getColabStatusApi(): Promise<ColabStatus> {
   if (!res.ok) throw new Error(`Colab status failed: ${res.status}`);
   return res.json();
 }
+
+// =========================================================================
+// Car Reference 3D Anchor Digitization & Excel Dataset API
+// =========================================================================
+export interface CarAnchorPoint {
+  id: string;
+  name: string;
+  group: string;
+  xyz: [number, number, number];
+  verified: boolean;
+  note: string;
+}
+
+export interface CarDatasetRecord {
+  record_id: string;
+  created_at: string;
+  brand: string;
+  model_name: string;
+  vehicle_type: string;
+  body_style: string;
+  year: number;
+  primary_hex: string;
+  secondary_hex: string;
+  base_chassis_id: string;
+  glb_url: string;
+  image_filename: string;
+  image_aspect_ratio: number;
+  wheelbase_m: number;
+  body_width_m: number;
+  roof_height_m: number;
+  aspect_ratio: number;
+  verified: boolean;
+  notes: string;
+  anchors: CarAnchorPoint[];
+}
+
+export async function generateCar3dAnchorsApi(
+  file: File,
+  meta: { brand_hint: string; model_hint: string; type_hint: string; body_style: string; year: number }
+): Promise<CarDatasetRecord> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("brand_hint", meta.brand_hint);
+  form.append("model_hint", meta.model_hint);
+  form.append("type_hint", meta.type_hint);
+  form.append("body_style", meta.body_style);
+  form.append("year", String(meta.year));
+  const res = await fetch(`${API_BASE}/dataset/generate-3d-anchors`, {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) throw new Error(`Generate 3D anchors failed: ${res.status}`);
+  return res.json();
+}
+
+export async function listCarDatasetRecordsApi(): Promise<CarDatasetRecord[]> {
+  const res = await fetch(`${API_BASE}/dataset/records`);
+  if (!res.ok) throw new Error(`List dataset records failed: ${res.status}`);
+  return res.json();
+}
+
+export async function saveCarDatasetRecordApi(record: CarDatasetRecord): Promise<CarDatasetRecord> {
+  const res = await fetch(`${API_BASE}/dataset/records`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(record),
+  });
+  if (!res.ok) throw new Error(`Save dataset record failed: ${res.status}`);
+  return res.json();
+}
+
+export async function deleteCarDatasetRecordApi(recordId: string): Promise<void> {
+  const res = await fetch(`${API_BASE}/dataset/records/${recordId}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) throw new Error(`Delete dataset record failed: ${res.status}`);
+}
+
+export function getDatasetExcelDownloadUrl(): string {
+  return `${API_BASE}/dataset/export/excel`;
+}
+

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Car, Cpu, ShieldCheck, Sparkles, Wrench } from "lucide-react";
+import { Car, Cpu, Database, ShieldCheck, Sparkles, Wrench } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: Car },
   { href: "/create", label: "Bio-AI Lab", icon: Sparkles },
+  { href: "/dataset", label: "Dataset 建档", icon: Database },
   { href: "/garage/demo-eagle", label: "3D Garage", icon: Wrench },
   { href: "/staff/dashboard", label: "Staff Sell", icon: ShieldCheck },
   { href: "/admin", label: "Admin AI", icon: Cpu },
