@@ -49,13 +49,14 @@ const ZONE_TABS: Array<{ id: "all" | "front" | "side" | "rear" | "roof"; label: 
 ];
 
 const VEHICLE_TYPES = [
-  { id: "supercar", label: "超跑 (Supercar)" },
-  { id: "coupe", label: "双门轿跑 (Coupe)" },
-  { id: "sports", label: "跑车 (Sports)" },
+  { id: "auto", label: "自动识别车型 (Auto-Detect)" },
+  { id: "suv", label: "城市 SUV / Crossover (如逍客/RAV4)" },
+  { id: "offroad", label: "硬派越野 SUV (如大G/牧马人)" },
   { id: "sedan", label: "三厢轿车 (Sedan)" },
-  { id: "suv", label: "SUV / 越野车" },
-  { id: "pickup", label: "皮卡 (Pickup)" },
   { id: "hatchback", label: "两厢车 (Hatchback)" },
+  { id: "coupe", label: "双门轿跑 (Coupe)" },
+  { id: "supercar", label: "超跑 (Supercar)" },
+  { id: "pickup", label: "皮卡 (Pickup)" },
 ];
 
 const BODY_STYLES = [
@@ -67,11 +68,13 @@ const BODY_STYLES = [
 ];
 
 const BASE_CHASSIS_OPTIONS = [
-  { id: "chassis_porsche_911", label: "Porsche 911 Coupe 轮廓" },
-  { id: "chassis_ferrari_sf90", label: "Ferrari SF90 超跑轮廓" },
-  { id: "chassis_lamborghini_aventador", label: "Lamborghini 楔形超跑轮廓" },
-  { id: "chassis_mercedes_g63", label: "Mercedes G63 方盒子 SUV 轮廓" },
-  { id: "chassis_tesla_cybertruck", label: "Tesla Cybertruck 皮卡轮廓" },
+  { id: "chassis_crossover_suv", label: "城市流线 SUV 轮廓 (Qashqai / RAV4)" },
+  { id: "chassis_modern_sedan", label: "现代 4 门三厢轿车轮廓" },
+  { id: "chassis_mercedes_g63", label: "硬派方盒子越野 SUV 轮廓 (G63)" },
+  { id: "chassis_tesla_cybertruck", label: "皮卡轮廓 (Cybertruck)" },
+  { id: "chassis_porsche_911", label: "双门轿跑轮廓 (Porsche 911)" },
+  { id: "chassis_ferrari_sf90", label: "低趴超跑轮廓 (Ferrari SF90)" },
+  { id: "chassis_lamborghini_aventador", label: "楔形超跑轮廓 (Lamborghini)" },
 ];
 
 const LOCAL_STORAGE_KEY = "biomorph_car_dataset_records_v2";
@@ -84,13 +87,13 @@ export default function CarDatasetStudioPage() {
   // Form metadata
   const [brandHint, setBrandHint] = useState("");
   const [modelHint, setModelHint] = useState("");
-  const [typeHint, setTypeHint] = useState("coupe");
+  const [typeHint, setTypeHint] = useState("auto");
   const [bodyStyleHint, setBodyStyleHint] = useState("standard");
   const [yearHint, setYearHint] = useState(2025);
 
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [xray, setXray] = useState(true);
+  const [xray, setXray] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   // Active editable record + zone filter + selected anchor

@@ -9,7 +9,7 @@ def test_list_five_brand_24pt_skeletons() -> None:
     res = client.get("/api/v1/ai/skeletons")
     assert res.status_code == 200
     data = res.json()
-    assert len(data) == 5
+    assert len(data) >= 7
     for skel in data:
         assert skel["standard"] == "BioMorph-24 (ApolloCar3D Subset)"
         assert skel["unit"] == "meters"

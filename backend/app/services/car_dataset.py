@@ -30,17 +30,20 @@ CHASSIS_GLB_MAP: dict[str, str] = {
     "chassis_ferrari_sf90": "/assets/cars/ferrari_sf90.glb",
     "chassis_mercedes_g63": "/assets/cars/mercedes_g63.glb",
     "chassis_tesla_cybertruck": "/assets/cars/tesla_cybertruck.glb",
+    "chassis_crossover_suv": "/assets/cars/crossover_suv.glb",
+    "chassis_modern_sedan": "/assets/cars/modern_sedan.glb",
 }
 
 VEHICLE_TYPE_TO_CHASSIS: dict[str, str] = {
     "supercar": "chassis_lamborghini_aventador",
     "coupe": "chassis_porsche_911",
     "sports": "chassis_ferrari_sf90",
-    "suv": "chassis_mercedes_g63",
+    "suv": "chassis_crossover_suv",
+    "crossover": "chassis_crossover_suv",
     "offroad": "chassis_mercedes_g63",
     "pickup": "chassis_tesla_cybertruck",
-    "sedan": "chassis_porsche_911",
-    "hatchback": "chassis_porsche_911",
+    "sedan": "chassis_modern_sedan",
+    "hatchback": "chassis_crossover_suv",
 }
 
 # Complete 49-Part Exterior Anchor Catalog across 4 zones (Front 13 + Side 17 + Rear 15 + Roof 4)
@@ -145,27 +148,100 @@ class CarDatasetRecord(BaseModel):
     anchors: list[CarAnchorPoint] = Field(default_factory=list)
 
 
+def extract_car_body_paint_colors(angle_files: dict[str, tuple[str, bytes]]) -> list[str]:
+    """Extract true car-body paint primary & secondary hex colors across all uploaded angle photos.
+    Crops central car region and filters out white studio backgrounds, bright sky, and dark asphalt/tires.
+    """
+    chromatic_bins: dict[tuple[int, int, int], list[int]] = {}
+    neutral_bins: dict[tuple[int, int, int], list[int]] = {}
+
+    for _, (_, data) in angle_files.items():
+        if not data:
+            continue
+        try:
+            img = Image.open(BytesIO(data)).convert("RGB")
+            w, h = img.size
+            # Focus on center car body zone (x: 20%..80%, y: 28%..78%) to reject sky, white backdrop & road
+            crop = img.crop((int(w * 0.20), int(h * 0.28), int(w * 0.80), int(h * 0.78))).resize((64, 48))
+            hsv_crop = crop.convert("HSV")
+            rgb_px = list(crop.getdata())
+            hsv_px = list(hsv_crop.getdata())
+            for (r, g, b), (hh, s, v) in zip(rgb_px, hsv_px):
+                # Reject pure white studio background / blown-out highlights & pitch-black tire/shadow pixels
+                if (v > 232 and s < 28) or v < 36:
+                    continue
+                # Quantize to 16-level RGB buckets for fast mode finding
+                key = (r // 16, g // 16, b // 16)
+                if s >= 65 and 105 <= v <= 245:
+                    # Sunlit vivid automotive paint (blue, red, green, yellow, orange, etc.)
+                    bucket = chromatic_bins.setdefault(key, [0, 0, 0, 0])
+                    bucket[0] += r
+                    bucket[1] += g
+                    bucket[2] += b
+                    bucket[3] += 1
+                elif 55 <= v <= 215 and s < 65:
+                    # Genuine silver / grey / pearl-white / dark metallic paint
+                    bucket = neutral_bins.setdefault(key, [0, 0, 0, 0])
+                    bucket[0] += r
+                    bucket[1] += g
+                    bucket[2] += b
+                    bucket[3] += 1
+        except Exception:
+            continue
+
+    total_chrom = sum(b[3] for b in chromatic_bins.values())
+    total_neut = sum(b[3] for b in neutral_bins.values())
+
+    # If the car has meaningful chromatic paint pixels (>= 8% of foreground), pick the top chromatic paint cluster!
+    if chromatic_bins and total_chrom >= max(24, int((total_chrom + total_neut) * 0.08)):
+        best = max(chromatic_bins.values(), key=lambda b: b[3])
+        r, g, b = best[0] // best[3], best[1] // best[3], best[2] // best[3]
+        primary = f"#{r:02X}{g:02X}{b:02X}"
+        return [primary, "#1E293B", "#38BDF8"]
+
+    if neutral_bins:
+        best = max(neutral_bins.values(), key=lambda b: b[3])
+        r, g, b = best[0] // best[3], best[1] // best[3], best[2] // best[3]
+        primary = f"#{r:02X}{g:02X}{b:02X}"
+        return [primary, "#1E293B", "#94A3B8"]
+
+    # Ultimate fallback
+    first_bytes = next((d for _, d in angle_files.values() if d), None)
+    return extract_dominant_palette(first_bytes)
+
+
 def _guess_chassis_and_type(
-    filename: str,
+    all_filenames: str,
     brand_hint: str,
     model_hint: str,
     type_hint: str,
 ) -> tuple[str, str, str, str]:
-    probe = f"{brand_hint} {model_hint} {type_hint} {filename}".lower()
-    vtype = type_hint.strip().lower() if type_hint and type_hint.strip() else ""
+    probe = f"{brand_hint} {model_hint} {type_hint} {all_filenames}".lower()
+    raw_type = type_hint.strip().lower() if type_hint and type_hint.strip() else ""
+    vtype = "" if raw_type in ("", "auto") else raw_type
+
     if not vtype:
-        if any(k in probe for k in ("suv", "g63", "g-class", "jeep", "rover", "越野", "吉普")):
+        if any(k in probe for k in ("g63", "g-class", "wrangler", "defender", "大g", "硬派越野", "offroad")):
+            vtype = "offroad"
+        elif any(
+            k in probe
+            for k in (
+                "suv", "crossover", "qashqai", "逍客", "nissan", "x-trail", "rogue",
+                "rav4", "crv", "cr-v", "hr-v", "tiguan", "cx-5", "tucson", "sportage",
+                "cayenne", "macan", "x3", "x5", "q5", "glc", "越野",
+            )
+        ):
             vtype = "suv"
-        elif any(k in probe for k in ("pickup", "truck", "cybertruck", "皮卡", "f150")):
+        elif any(k in probe for k in ("pickup", "truck", "cybertruck", "皮卡", "f150", "hilux", "ranger")):
             vtype = "pickup"
         elif any(k in probe for k in ("ferrari", "sf90", "lamborghini", "aventador", "mclaren", "超跑", "supercar")):
             vtype = "supercar"
-        elif any(k in probe for k in ("sedan", "轿车", "camry", "accord", "model 3", "model s")):
+        elif any(k in probe for k in ("sedan", "轿车", "camry", "accord", "civic", "corolla", "model 3", "model s", "altima")):
             vtype = "sedan"
-        elif any(k in probe for k in ("hatch", "两厢", "golf", "civic")):
+        elif any(k in probe for k in ("hatch", "两厢", "golf", "polo", "fit")):
             vtype = "hatchback"
         else:
-            vtype = "coupe"
+            vtype = "crossover"
 
     if any(k in probe for k in ("ferrari", "sf90", "法拉利")):
         chassis_id = "chassis_ferrari_sf90"
@@ -173,7 +249,7 @@ def _guess_chassis_and_type(
     elif any(k in probe for k in ("lamborghini", "aventador", "huracan", "兰博基尼")):
         chassis_id = "chassis_lamborghini_aventador"
         default_brand, default_model = "Lamborghini", "Aventador SVJ"
-    elif any(k in probe for k in ("mercedes", "benz", "g63", "奔驰", "大g")) or vtype == "suv":
+    elif any(k in probe for k in ("mercedes", "benz", "g63", "奔驰", "大g")) or vtype == "offroad":
         chassis_id = "chassis_mercedes_g63"
         default_brand, default_model = "Mercedes-AMG", "G63"
     elif any(k in probe for k in ("tesla", "cybertruck", "特斯拉")) or vtype == "pickup":
@@ -182,9 +258,13 @@ def _guess_chassis_and_type(
     elif any(k in probe for k in ("porsche", "911", "gt3", "保时捷")):
         chassis_id = "chassis_porsche_911"
         default_brand, default_model = "Porsche", "911 GT3"
+    elif any(k in probe for k in ("nissan", "qashqai", "逍客", "日产")):
+        chassis_id = "chassis_crossover_suv"
+        default_brand, default_model = "Nissan", "Qashqai"
     else:
-        chassis_id = VEHICLE_TYPE_TO_CHASSIS.get(vtype, "chassis_porsche_911")
-        stem = Path(filename).stem.replace("_", " ").replace("-", " ").strip() or "Custom Vehicle"
+        chassis_id = VEHICLE_TYPE_TO_CHASSIS.get(vtype, "chassis_crossover_suv")
+        first_name = all_filenames.split(" ")[0] if all_filenames else "custom_vehicle"
+        stem = Path(first_name).stem.replace("_", " ").replace("-", " ").strip() or "Custom Vehicle"
         default_brand, default_model = "Custom", stem.title()
 
     brand = brand_hint.strip() if brand_hint and brand_hint.strip() else default_brand
@@ -193,11 +273,14 @@ def _guess_chassis_and_type(
 
 
 def _is_part_default_equipped(part_id: str, vtype: str, chassis_id: str) -> bool:
-    is_suv_or_hatch = vtype in ("suv", "offroad", "hatchback") or chassis_id == "chassis_mercedes_g63"
-    is_ev = chassis_id == "chassis_tesla_cybertruck"
+    is_suv_or_hatch = vtype in ("suv", "crossover", "offroad", "hatchback") or chassis_id in (
+        "chassis_mercedes_g63",
+        "chassis_crossover_suv",
+    )
+    is_ev_or_hidden_exhaust = chassis_id in ("chassis_tesla_cybertruck", "chassis_crossover_suv")
     if part_id in ("T04", "R04", "S17") and not is_suv_or_hatch:
         return False
-    if part_id == "R12" and is_ev:
+    if part_id == "R12" and is_ev_or_hidden_exhaust:
         return False
     return True
 
@@ -293,10 +376,11 @@ def generate_initial_car_record(
             primary_filename, primary_bytes = angle_files[preferred]
             break
 
+    all_filenames = " ".join(fname for fname, _ in angle_files.values())
     brand, model_name, vtype, chassis_id = _guess_chassis_and_type(
-        primary_filename, brand_hint, model_hint, type_hint
+        all_filenames or primary_filename, brand_hint, model_hint, type_hint
     )
-    palette = extract_dominant_palette(primary_bytes)
+    palette = extract_car_body_paint_colors(angle_files)
     img_aspect = 1.6
     if primary_bytes:
         try:

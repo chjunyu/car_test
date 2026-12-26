@@ -307,6 +307,8 @@ export const BRAND_CAR_MODELS: BrandCarMeta[] = [
 export function resolveChassisGlbUrl(chassisId: string): string {
   const exact = BRAND_CAR_MODELS.find((b) => b.id === chassisId);
   if (exact) return exact.glb_url;
+  if (chassisId === "chassis_crossover_suv") return "/assets/cars/crossover_suv.glb";
+  if (chassisId === "chassis_modern_sedan") return "/assets/cars/modern_sedan.glb";
   if (chassisId === "chassis_armored_suv") return "/assets/cars/mercedes_g63.glb";
   if (chassisId === "chassis_aero_coupe") return "/assets/cars/tesla_cybertruck.glb";
   if (chassisId === "chassis_cyber_flyer") return "/assets/cars/ferrari_sf90.glb";

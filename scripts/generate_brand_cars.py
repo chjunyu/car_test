@@ -811,6 +811,36 @@ CAR_SPECS: dict[str, dict[str, Any]] = {
             (-2.55, 1.32, 1.34, 0.92, 0.88), (-0.10, 1.24, 1.84, 0.94, 0.74), (1.85, 1.06, 1.24, 0.92, 0.84),
         ],
     },
+    "crossover_suv": {
+        "default_hex": "#1864C8", "metallic": 0.82, "roughness": 0.20, "width": 1.86,
+        "front_z": 2.22, "rear_z": -2.22, "wheel_radius": 0.37, "wheel_width": 0.26, "wheel_track": 0.83,
+        "wheel_z_front": 1.34, "wheel_z_rear": -1.32, "splitter_y": 0.25, "headlight_y": 0.84, "taillight_y": 0.96,
+        "has_spoiler": False, "spoiler_y": 1.58, "has_roof_rails": True, "has_exhaust": False, "has_rear_wiper": True, "has_mud_flaps": True,
+        "door_y": 0.72, "door_h": 0.56, "door_hinge_z": 0.78, "door_len": 1.35,
+        "body_sections": [
+            (-2.22, 0.32, 1.04, 0.88, 0.82), (-1.55, 0.27, 1.08, 0.93, 0.88), (-0.40, 0.25, 1.04, 0.93, 0.88),
+            (0.85, 0.25, 0.98, 0.92, 0.87), (1.75, 0.27, 0.88, 0.88, 0.80), (2.22, 0.30, 0.76, 0.78, 0.66),
+        ],
+        "cabin_sections": [
+            (-2.02, 1.04, 1.54, 0.76, 0.66), (-0.95, 1.06, 1.62, 0.80, 0.70),
+            (0.20, 1.02, 1.60, 0.80, 0.68), (1.02, 0.94, 1.08, 0.76, 0.64),
+        ],
+    },
+    "modern_sedan": {
+        "default_hex": "#3B82F6", "metallic": 0.84, "roughness": 0.18, "width": 1.86,
+        "front_z": 2.34, "rear_z": -2.34, "wheel_radius": 0.35, "wheel_width": 0.25, "wheel_track": 0.83,
+        "wheel_z_front": 1.40, "wheel_z_rear": -1.40, "splitter_y": 0.20, "headlight_y": 0.68, "taillight_y": 0.82,
+        "has_spoiler": False, "spoiler_y": 0.96, "has_roof_rails": False, "has_exhaust": True, "has_rear_wiper": False, "has_mud_flaps": False,
+        "door_y": 0.62, "door_h": 0.48, "door_hinge_z": 0.78, "door_len": 1.38,
+        "body_sections": [
+            (-2.34, 0.26, 0.92, 0.88, 0.82), (-1.55, 0.21, 0.96, 0.93, 0.88), (0.00, 0.20, 0.94, 0.93, 0.88),
+            (1.10, 0.20, 0.86, 0.92, 0.86), (1.90, 0.21, 0.74, 0.86, 0.76), (2.34, 0.23, 0.60, 0.76, 0.64),
+        ],
+        "cabin_sections": [
+            (-1.60, 0.94, 1.10, 0.76, 0.62), (-0.65, 0.94, 1.44, 0.78, 0.66),
+            (0.28, 0.90, 1.42, 0.76, 0.64), (1.10, 0.82, 0.94, 0.72, 0.60),
+        ],
+    },
 }
 
 
@@ -821,6 +851,8 @@ def compute_24_skeleton(slug: str, spec: dict[str, Any]) -> dict[str, Any]:
         "ferrari_sf90": ("chassis_ferrari_sf90", "Ferrari", "SF90 Stradale"),
         "mercedes_g63": ("chassis_mercedes_g63", "Mercedes-AMG", "G63 G-Wagon"),
         "tesla_cybertruck": ("chassis_tesla_cybertruck", "Tesla", "Cybertruck"),
+        "crossover_suv": ("chassis_crossover_suv", "Urban", "Crossover SUV (5-Door)"),
+        "modern_sedan": ("chassis_modern_sedan", "Modern", "4-Door Sedan"),
     }
     chassis_id, brand, model = brand_meta[slug]
     wx, wr, zf, zr = spec["wheel_track"], spec["wheel_radius"], spec["wheel_z_front"], spec["wheel_z_rear"]
