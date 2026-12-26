@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Camera,
   Check,
   CheckCheck,
   Database,
@@ -14,12 +15,11 @@ import {
   Save,
   Sparkles,
   Trash2,
-  UploadCloud,
+  X,
 } from "lucide-react";
 import { CarAnchorAnnotator3D } from "@/components/CarAnchorAnnotator3D";
 import {
   deleteCarDatasetRecordApi,
-  fetchAnchors24Catalog,
   generateCar3dAnchorsApi,
   getDatasetExcelDownloadUrl,
   listCarDatasetRecordsApi,
@@ -27,8 +27,26 @@ import {
   saveCarDatasetRecordApi,
   type AnalyzeCreatureResponse,
   type CarAnchorPoint,
+  type CarAngleKey,
   type CarDatasetRecord,
 } from "@/lib/api";
+
+const ANGLE_SLOTS: Array<{ key: CarAngleKey; label: string; hint: string }> = [
+  { key: "front", label: "正前脸 (Front)", hint: "覆盖车头13项" },
+  { key: "rear", label: "正车尾 (Rear)", hint: "覆盖车尾15项" },
+  { key: "side_left", label: "左侧面 (Left)", hint: "覆盖左侧17项" },
+  { key: "side_right", label: "右侧面 (Right)", hint: "油箱/充电口等" },
+  { key: "front_34", label: "45°斜视 (3/4)", hint: "立体过渡比例" },
+  { key: "top_roof", label: "车顶俯视 (Roof)", hint: "天窗/天线/行李架" },
+];
+
+const ZONE_TABS: Array<{ id: "all" | "front" | "side" | "rear" | "roof"; label: string }> = [
+  { id: "all", label: "全部" },
+  { id: "front", label: "1. 车头" },
+  { id: "side", label: "2. 侧面" },
+  { id: "rear", label: "3. 车尾" },
+  { id: "roof", label: "4. 车顶" },
+];
 
 const VEHICLE_TYPES = [
   { id: "supercar", label: "超跑 (Supercar)" },
@@ -56,14 +74,14 @@ const BASE_CHASSIS_OPTIONS = [
   { id: "chassis_tesla_cybertruck", label: "Tesla Cybertruck 皮卡轮廓" },
 ];
 
-const LOCAL_STORAGE_KEY = "biomorph_car_dataset_records_v1";
+const LOCAL_STORAGE_KEY = "biomorph_car_dataset_records_v2";
 
 export default function CarDatasetStudioPage() {
   const router = useRouter();
-  const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [angleFiles, setAngleFiles] = useState<Partial<Record<CarAngleKey, File>>>({});
+  const [anglePreviews, setAnglePreviews] = useState<Partial<Record<CarAngleKey, string>>>({});
 
-  // Form hints before generating 3D + anchors
+  // Form metadata
   const [brandHint, setBrandHint] = useState("");
   const [modelHint, setModelHint] = useState("");
   const [typeHint, setTypeHint] = useState("coupe");
@@ -75,13 +93,16 @@ export default function CarDatasetStudioPage() {
   const [xray, setXray] = useState(true);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  // Active editable record + selected anchor
+  // Active editable record + zone filter + selected anchor
   const [draft, setDraft] = useState<CarDatasetRecord | null>(null);
-  const [selectedAnchorId, setSelectedAnchorId] = useState<string | null>("KP01");
+  const [activeZone, setActiveZone] = useState<"all" | "front" | "side" | "rear" | "roof">("front");
+  const [selectedAnchorId, setSelectedAnchorId] = useState<string | null>("F01");
 
   // Saved Dataset Library
   const [records, setRecords] = useState<CarDatasetRecord[]>([]);
   const [backendOnline, setBackendOnline] = useState(true);
+
+  const uploadedAngleCount = Object.keys(angleFiles).length;
 
   const loadRecords = async () => {
     try {
@@ -103,21 +124,27 @@ export default function CarDatasetStudioPage() {
     loadRecords();
   }, []);
 
-  const handleFileChange = (selected: File | null) => {
-    setFile(selected);
-    if (selected) {
-      setPreviewUrl(URL.createObjectURL(selected));
-    } else {
-      setPreviewUrl(null);
-    }
+  const handleAngleFileChange = (angle: CarAngleKey, file: File | null) => {
+    setAngleFiles((prev) => {
+      const next = { ...prev };
+      if (file) next[angle] = file;
+      else delete next[angle];
+      return next;
+    });
+    setAnglePreviews((prev) => {
+      const next = { ...prev };
+      if (file) next[angle] = URL.createObjectURL(file);
+      else delete next[angle];
+      return next;
+    });
   };
 
   const handleGenerate3DAndAnchors = async () => {
     setGenerating(true);
     setStatusMsg(null);
     try {
-      let uploadFile = file;
-      if (!uploadFile) {
+      const filesToSend: Partial<Record<CarAngleKey, File>> = { ...angleFiles };
+      if (Object.keys(filesToSend).length === 0) {
         const canvas = document.createElement("canvas");
         canvas.width = 160;
         canvas.height = 96;
@@ -127,10 +154,12 @@ export default function CarDatasetStudioPage() {
           ctx.fillRect(0, 0, 160, 96);
         }
         const blob = await new Promise<Blob>((r) => canvas.toBlob((b) => r(b || new Blob()), "image/png"));
-        uploadFile = new File([blob], `${brandHint || "car"}_${modelHint || "model"}.png`, { type: "image/png" });
+        filesToSend.front_34 = new File([blob], `${brandHint || "car"}_${modelHint || "model"}.png`, {
+          type: "image/png",
+        });
       }
 
-      const generated = await generateCar3dAnchorsApi(uploadFile, {
+      const generated = await generateCar3dAnchorsApi(filesToSend, {
         brand_hint: brandHint,
         model_hint: modelHint,
         type_hint: typeHint,
@@ -138,69 +167,40 @@ export default function CarDatasetStudioPage() {
         year: yearHint,
       });
       setDraft(generated);
+      setActiveZone("front");
       setSelectedAnchorId(generated.anchors[0]?.id ?? null);
       setBackendOnline(true);
-      setStatusMsg("已根据原版汽车图片生成 3D 模型并自动标注 24 个语义特征锚点，请在右侧确认或精调 XYZ 坐标。");
+      setStatusMsg(
+        `已基于 ${Object.keys(generated.angle_images).length}/6 个实拍视角生成 3D 模型与 4 大区域全部 49 个细粒度部件锚点！绿色标签为实拍覆盖，橙色标签提示可补拍对应角度。`
+      );
     } catch {
-      // Offline local fallback using static anchors_24.json
       setBackendOnline(false);
-      const catalog = await fetchAnchors24Catalog();
-      const chassisId =
-        typeHint === "suv"
-          ? "chassis_mercedes_g63"
-          : typeHint === "pickup"
-            ? "chassis_tesla_cybertruck"
-            : typeHint === "supercar"
-              ? "chassis_ferrari_sf90"
-              : "chassis_porsche_911";
-      const skel = catalog[chassisId] || Object.values(catalog)[0];
-      const anchors: CarAnchorPoint[] = (skel?.keypoints ?? []).map((kp) => ({
-        id: kp.id,
-        name: kp.name,
-        group: kp.group,
-        xyz: [kp.xyz[0], kp.xyz[1], kp.xyz[2]],
-        verified: false,
-        note: "",
-      }));
-      const localDraft: CarDatasetRecord = {
-        record_id: `car_${Date.now().toString(36)}`,
-        created_at: new Date().toISOString(),
-        brand: brandHint.trim() || "Custom",
-        model_name: modelHint.trim() || file?.name.replace(/\.[^.]+$/, "") || "Reference Car",
-        vehicle_type: typeHint,
-        body_style: bodyStyleHint,
-        year: yearHint,
-        primary_hex: "#E2E8F0",
-        secondary_hex: "#1E293B",
-        base_chassis_id: chassisId,
-        glb_url: resolveChassisGlbUrl(chassisId),
-        image_filename: file?.name || "reference_car.png",
-        image_aspect_ratio: 1.6,
-        wheelbase_m: skel?.metrics.wheelbase_m ?? 2.58,
-        body_width_m: skel?.metrics.body_width_m ?? 1.88,
-        roof_height_m: skel?.metrics.roof_height_m ?? 1.3,
-        aspect_ratio: skel?.metrics.aspect_ratio ?? 3.45,
-        verified: false,
-        notes: "Local offline draft — start FastAPI (:8000) to export real multi-sheet Excel (.xlsx).",
-        anchors,
-      };
-      setDraft(localDraft);
-      setSelectedAnchorId(anchors[0]?.id ?? null);
-      setStatusMsg("后端离线 — 已在本地生成 3D 模型与 24 个锚点供标注（启动 FastAPI 可直接写入 .xlsx 文件）。");
+      setStatusMsg("FastAPI 后端离线 — 请先在终端运行 `python -m uvicorn app.main:app --reload --port 8000` 以启用多角度 49 锚点建档与 Excel 导出。");
     } finally {
       setGenerating(false);
     }
   };
+
+  const visibleAnchors = useMemo(() => {
+    if (!draft) return [];
+    if (activeZone === "all") return draft.anchors;
+    return draft.anchors.filter((a) => a.zone === activeZone);
+  }, [draft, activeZone]);
 
   const selectedAnchor = useMemo(
     () => draft?.anchors.find((a) => a.id === selectedAnchorId) ?? null,
     [draft, selectedAnchorId]
   );
 
-  const verifiedCount = useMemo(
-    () => (draft ? draft.anchors.filter((a) => a.verified).length : 0),
-    [draft]
-  );
+  const stats = useMemo(() => {
+    if (!draft) return { total: 0, equipped: 0, observed: 0, verified: 0 };
+    return {
+      total: draft.anchors.length,
+      equipped: draft.anchors.filter((a) => a.equipped).length,
+      observed: draft.anchors.filter((a) => a.evidence_status.startsWith("observed")).length,
+      verified: draft.anchors.filter((a) => a.verified).length,
+    };
+  }, [draft]);
 
   const updateSelectedAnchor = (patch: Partial<CarAnchorPoint>) => {
     if (!draft || !selectedAnchorId) return;
@@ -217,27 +217,35 @@ export default function CarDatasetStudioPage() {
     updateSelectedAnchor({ xyz: nextXyz, verified: true });
   };
 
-  const handleVerifyAllAnchors = () => {
+  const handleVerifyCurrentZone = () => {
     if (!draft) return;
     setDraft({
       ...draft,
-      verified: true,
-      anchors: draft.anchors.map((a) => ({ ...a, verified: true })),
+      anchors: draft.anchors.map((a) =>
+        activeZone === "all" || a.zone === activeZone ? { ...a, verified: true } : a
+      ),
     });
-    setStatusMsg("已一键确认全部特征锚点！");
+    setStatusMsg(activeZone === "all" ? "已确认全部 49 个部件锚点！" : `已确认「${activeZone}」区域全部锚点！`);
   };
 
   const handleAddCustomAnchor = () => {
     if (!draft) return;
     const nextNum = draft.anchors.length + 1;
-    const newId = `KP${String(nextNum).padStart(2, "0")}`;
+    const zone = activeZone === "all" ? "front" : activeZone;
+    const newId = `C${String(nextNum).padStart(2, "0")}`;
     const newAnchor: CarAnchorPoint = {
       id: newId,
-      name: `custom_feature_${nextNum}`,
+      name: `Custom Part ${nextNum}`,
+      label_zh: `自定义部件 ${nextNum}`,
+      label_en: `Custom Part ${nextNum}`,
+      zone,
       group: "custom",
-      xyz: [0.0, 1.0, 0.0],
+      xyz: [0.0, 0.9, 0.0],
+      equipped: true,
+      required_angle: zone === "rear" ? "rear" : zone === "roof" ? "top_roof" : zone === "side" ? "side_left" : "front",
+      evidence_status: "observed_from_photo",
       verified: false,
-      note: "用户自定义特征锚点",
+      note: "用户手动补充部件",
     };
     setDraft({ ...draft, anchors: [...draft.anchors, newAnchor] });
     setSelectedAnchorId(newId);
@@ -262,13 +270,13 @@ export default function CarDatasetStudioPage() {
       setDraft(saved);
       await loadRecords();
       setStatusMsg(
-        `已确认并写入 Excel 数据集 (car_dataset.xlsx)！车型：${saved.brand} ${saved.model_name} (${saved.vehicle_type})，下次可直接引用。`
+        `已确认并写入 Excel 数据集 (car_dataset.xlsx)！车型：${saved.brand} ${saved.model_name} (${saved.vehicle_type})，视角覆盖 ${saved.angle_coverage_pct}%，共 ${saved.anchors.length} 个细粒度锚点。`
       );
     } catch {
       const next = [payload, ...records.filter((r) => r.record_id !== payload.record_id)];
       setRecords(next);
       localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(next));
-      setStatusMsg("后端离线 — 已保存到浏览器本地库；启动 FastAPI 后可自动同步生成 .xlsx 文件。");
+      setStatusMsg("后端离线 — 已暂存到浏览器本地；启动 FastAPI 后重新点击保存即可写入 .xlsx 文件。");
     } finally {
       setSaving(false);
     }
@@ -329,11 +337,11 @@ export default function CarDatasetStudioPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <span className="text-xs font-semibold uppercase tracking-wider text-gold-400">
-            OEM Reference Digitization • 3D Anchor Annotation • AI Training Dataset
+            6-Angle Multi-View Capture • 49 Exterior Component Anchors • Excel (.xlsx) AI Dataset
           </span>
-          <h1 className="text-2xl font-bold text-white">原版汽车 3D 建档、特征锚点标注 &amp; Excel 数据集</h1>
+          <h1 className="text-2xl font-bold text-white">原版汽车多角度 3D 建档 &amp; 49 项细粒度锚点标注</h1>
           <p className="mt-1 text-sm text-slate-400">
-            上传原版车图片 → 生成 3D 模型与 24 个语义特征锚点 → 人工确认/精调车型与锚点 → 存入 Excel（.xlsx）供后期 AI 训练，并支持下次直接引用型号。
+            上传车头 / 车尾 / 左右侧面 / 45° / 车顶多角度照片（拒绝单图盲猜），自动标注 4 大区域全部 49 项外部部件锚点，确认后存入 Excel 训练数据集并可随时引用该型号。
           </p>
         </div>
 
@@ -356,64 +364,104 @@ export default function CarDatasetStudioPage() {
 
       {/* Main 3-Column Studio */}
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Step 1: Upload Original Car Photo & Vehicle Type/Style Metadata */}
+        {/* Step 1: 6-Angle Multi-Photo Uploader + Metadata */}
         <div className="glass-panel space-y-4 rounded-2xl p-5 lg:col-span-3">
-          <h2 className="text-sm font-bold text-white">1. 上传原版车图 &amp; 车型信息</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-white">1. 多角度实拍 (6 视角)</h2>
+            <span
+              className={`rounded px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                uploadedAngleCount >= 4
+                  ? "bg-emerald-500/20 text-emerald-300"
+                  : "bg-amber-500/20 text-amber-300"
+              }`}
+            >
+              {uploadedAngleCount}/6 已上传
+            </span>
+          </div>
 
-          <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-700 bg-carbon-900/60 p-4 text-center transition hover:border-gold-500/60">
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={(e) => handleFileChange(e.target.files?.[0] ?? null)}
-            />
-            {previewUrl ? (
-              <img src={previewUrl} alt="Original car preview" className="max-h-36 rounded-lg object-contain" />
-            ) : (
-              <>
-                <UploadCloud className="mb-2 h-8 w-8 text-gold-400" />
-                <p className="text-xs font-medium text-slate-200">点击上传原版汽车图片</p>
-                <p className="mt-0.5 text-[10px] text-slate-500">PNG / JPG / WebP</p>
-              </>
-            )}
-          </label>
+          {/* 6 Angle Photo Slots */}
+          <div className="grid grid-cols-2 gap-2">
+            {ANGLE_SLOTS.map(({ key, label, hint }) => {
+              const preview = anglePreviews[key];
+              return (
+                <div
+                  key={key}
+                  className={`relative overflow-hidden rounded-xl border border-dashed transition ${
+                    preview
+                      ? "border-emerald-500/60 bg-carbon-900"
+                      : "border-slate-700 bg-carbon-900/60 hover:border-gold-500/60"
+                  }`}
+                >
+                  <label className="flex h-20 cursor-pointer flex-col items-center justify-center p-1.5 text-center">
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleAngleFileChange(key, e.target.files?.[0] ?? null)}
+                    />
+                    {preview ? (
+                      <img src={preview} alt={label} className="h-full w-full rounded-lg object-cover" />
+                    ) : (
+                      <>
+                        <Camera className="mb-1 h-4 w-4 text-gold-400" />
+                        <span className="text-[10px] font-semibold text-slate-200">{label}</span>
+                        <span className="text-[9px] text-slate-500">{hint}</span>
+                      </>
+                    )}
+                  </label>
+                  {preview && (
+                    <button
+                      type="button"
+                      onClick={() => handleAngleFileChange(key, null)}
+                      title="移除此角度"
+                      className="absolute right-1 top-1 rounded-full bg-black/75 p-0.5 text-slate-300 hover:text-rose-400"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
 
-          <div className="space-y-2.5 text-xs">
-            <div>
-              <label className="text-[11px] text-slate-400">品牌 (Brand)</label>
-              <input
-                type="text"
-                value={draft ? draft.brand : brandHint}
-                onChange={(e) =>
-                  draft ? setDraft({ ...draft, brand: e.target.value }) : setBrandHint(e.target.value)
-                }
-                placeholder="如 Porsche / Ferrari / BMW / Toyota"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2.5 py-1.5 text-white focus:border-gold-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="text-[11px] text-slate-400">型号 / 款式 (Model Name)</label>
-              <input
-                type="text"
-                value={draft ? draft.model_name : modelHint}
-                onChange={(e) =>
-                  draft ? setDraft({ ...draft, model_name: e.target.value }) : setModelHint(e.target.value)
-                }
-                placeholder="如 911 GT3 / SF90 / M4 Competition"
-                className="mt-1 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2.5 py-1.5 text-white focus:border-gold-500 focus:outline-none"
-              />
+          {/* Vehicle Metadata */}
+          <div className="space-y-2 border-t border-slate-800 pt-3 text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="text-[10px] text-slate-400">品牌 (Brand)</label>
+                <input
+                  type="text"
+                  value={draft ? draft.brand : brandHint}
+                  onChange={(e) =>
+                    draft ? setDraft({ ...draft, brand: e.target.value }) : setBrandHint(e.target.value)
+                  }
+                  placeholder="Porsche / Ferrari"
+                  className="mt-0.5 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2 py-1 text-white focus:border-gold-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] text-slate-400">型号 (Model)</label>
+                <input
+                  type="text"
+                  value={draft ? draft.model_name : modelHint}
+                  onChange={(e) =>
+                    draft ? setDraft({ ...draft, model_name: e.target.value }) : setModelHint(e.target.value)
+                  }
+                  placeholder="911 GT3 / SF90"
+                  className="mt-0.5 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2 py-1 text-white focus:border-gold-500 focus:outline-none"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] text-slate-400">车辆类型 (Type)</label>
+                <label className="text-[10px] text-slate-400">车辆类型 (Type)</label>
                 <select
                   value={draft ? draft.vehicle_type : typeHint}
                   onChange={(e) =>
                     draft ? setDraft({ ...draft, vehicle_type: e.target.value }) : setTypeHint(e.target.value)
                   }
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2 py-1.5 text-white focus:border-gold-500 focus:outline-none"
+                  className="mt-0.5 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2 py-1 text-white"
                 >
                   {VEHICLE_TYPES.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -423,13 +471,13 @@ export default function CarDatasetStudioPage() {
                 </select>
               </div>
               <div>
-                <label className="text-[11px] text-slate-400">款式风格 (Style)</label>
+                <label className="text-[10px] text-slate-400">款式 (Style)</label>
                 <select
                   value={draft ? draft.body_style : bodyStyleHint}
                   onChange={(e) =>
                     draft ? setDraft({ ...draft, body_style: e.target.value }) : setBodyStyleHint(e.target.value)
                   }
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2 py-1.5 text-white focus:border-gold-500 focus:outline-none"
+                  className="mt-0.5 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2 py-1 text-white"
                 >
                   {BODY_STYLES.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -442,7 +490,7 @@ export default function CarDatasetStudioPage() {
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="text-[11px] text-slate-400">年份 (Year)</label>
+                <label className="text-[10px] text-slate-400">年份 (Year)</label>
                 <input
                   type="number"
                   value={draft ? draft.year : yearHint}
@@ -451,13 +499,13 @@ export default function CarDatasetStudioPage() {
                     if (draft) setDraft({ ...draft, year: y });
                     else setYearHint(y);
                   }}
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2.5 py-1.5 text-white focus:border-gold-500 focus:outline-none"
+                  className="mt-0.5 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2 py-1 text-white"
                 />
               </div>
               {draft && (
                 <div>
-                  <label className="text-[11px] text-slate-400">原车漆色 (Color)</label>
-                  <div className="mt-1 flex items-center gap-2">
+                  <label className="text-[10px] text-slate-400">原车漆色</label>
+                  <div className="mt-0.5 flex items-center gap-1.5">
                     <input
                       type="color"
                       value={draft.primary_hex}
@@ -472,11 +520,11 @@ export default function CarDatasetStudioPage() {
 
             {draft && (
               <div>
-                <label className="text-[11px] text-slate-400">3D 基础车身轮廓</label>
+                <label className="text-[10px] text-slate-400">3D 基础车身轮廓</label>
                 <select
                   value={draft.base_chassis_id}
                   onChange={(e) => handleSwitchBaseChassis(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2 py-1.5 text-white focus:border-gold-500 focus:outline-none"
+                  className="mt-0.5 w-full rounded-lg border border-slate-700 bg-carbon-900 px-2 py-1 text-white"
                 >
                   {BASE_CHASSIS_OPTIONS.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -495,15 +543,15 @@ export default function CarDatasetStudioPage() {
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold-500 py-2.5 text-xs font-bold text-carbon-950 transition hover:bg-gold-400 disabled:opacity-50"
           >
             {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {generating ? "生成 3D & 锚点中..." : "生成 3D 模型 & 自动标注锚点"}
+            {generating ? "生成 3D & 49 锚点..." : "生成 3D 模型 & 标注 49 项锚点"}
           </button>
         </div>
 
-        {/* Step 2: Interactive 3D Model + All Feature Anchors Viewport */}
+        {/* Step 2: Interactive 3D Viewport */}
         <div className="space-y-4 lg:col-span-5">
           <div className="glass-panel space-y-3 rounded-2xl p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-white">2. 3D 模型与特征锚点标注预览</h2>
+              <h2 className="text-sm font-bold text-white">2. 3D 模型 &amp; 49 项细粒度锚点预览</h2>
               <button
                 type="button"
                 onClick={() => setXray((v) => !v)}
@@ -522,74 +570,104 @@ export default function CarDatasetStudioPage() {
                   glbUrl={draft.glb_url}
                   primaryHex={draft.primary_hex}
                   anchors={draft.anchors}
+                  activeZoneFilter={activeZone}
                   selectedAnchorId={selectedAnchorId}
                   xray={xray}
                   onSelectAnchor={setSelectedAnchorId}
                 />
                 <div className="grid grid-cols-4 gap-2 rounded-xl bg-carbon-900/90 p-3 text-center text-xs">
                   <div>
-                    <span className="text-[10px] text-slate-500">轴距 Wheelbase</span>
-                    <p className="font-mono font-bold text-cyan-300">{draft.wheelbase_m}m</p>
+                    <span className="text-[10px] text-slate-500">视角覆盖率</span>
+                    <p className="font-mono font-bold text-emerald-300">{draft.angle_coverage_pct}%</p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500">车宽 Width</span>
-                    <p className="font-mono font-bold text-white">{draft.body_width_m}m</p>
+                    <span className="text-[10px] text-slate-500">实拍覆盖锚点</span>
+                    <p className="font-mono font-bold text-cyan-300">
+                      {stats.observed}/{stats.total}
+                    </p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500">车高 Height</span>
-                    <p className="font-mono font-bold text-yellow-300">{draft.roof_height_m}m</p>
+                    <span className="text-[10px] text-slate-500">装配部件数</span>
+                    <p className="font-mono font-bold text-white">
+                      {stats.equipped}/{stats.total}
+                    </p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500">长高比 Aspect</span>
-                    <p className="font-mono font-bold text-gold-400">{draft.aspect_ratio}</p>
+                    <span className="text-[10px] text-slate-500">已人工确认</span>
+                    <p className="font-mono font-bold text-gold-400">
+                      {stats.verified}/{stats.total}
+                    </p>
                   </div>
                 </div>
               </>
             ) : (
-              <div className="flex h-[430px] flex-col items-center justify-center rounded-xl border border-slate-800 bg-carbon-950/70 text-center text-slate-500">
+              <div className="flex h-[430px] flex-col items-center justify-center rounded-xl border border-slate-800 bg-carbon-950/70 px-6 text-center text-slate-500">
                 <Database className="mb-3 h-10 w-10 opacity-40" />
-                <p className="text-sm">请先在左侧上传原版汽车图片并点击「生成 3D 模型 &amp; 自动标注锚点」</p>
-                <p className="mt-1 text-xs">也可以在下方已建档车型库中点击「编辑」直接修改历史车型</p>
+                <p className="text-sm text-slate-300">请在左侧上传多角度原版汽车照片（车头/车尾/左右侧面/45°/车顶）</p>
+                <p className="mt-1 text-xs">
+                  点击「生成 3D 模型 &amp; 标注 49 项锚点」后，将自动覆盖前脸 13 项、侧面 17 项、车尾 15 项、车顶 4 项全部部件。
+                </p>
               </div>
             )}
           </div>
         </div>
 
-        {/* Step 3: Anchor Confirmation, XYZ Editing & Save to Excel */}
-        <div className="glass-panel flex flex-col justify-between space-y-4 rounded-2xl p-5 lg:col-span-4">
+        {/* Step 3: 4-Zone 49-Anchor Verification & XYZ Fine Editor */}
+        <div className="glass-panel flex flex-col justify-between space-y-3 rounded-2xl p-5 lg:col-span-4">
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-white">3. 锚点确认与坐标修改</h2>
+              <h2 className="text-sm font-bold text-white">3. 4大区域 49 项锚点确认与修改</h2>
               {draft && (
-                <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-emerald-300">
-                  已确认 {verifiedCount}/{draft.anchors.length}
-                </span>
+                <button
+                  type="button"
+                  onClick={handleAddCustomAnchor}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-[10px] font-semibold text-slate-200 hover:border-gold-500"
+                >
+                  <Plus className="h-3 w-3" /> 自定义
+                </button>
               )}
             </div>
 
             {draft ? (
               <>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={handleVerifyAllAnchors}
-                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 py-1.5 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
-                  >
-                    <CheckCheck className="h-3.5 w-3.5" /> 全部确认 (Verify All)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleAddCustomAnchor}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-slate-200 hover:border-gold-500"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> 新增锚点
-                  </button>
+                {/* 4-Zone Filter Bar */}
+                <div className="flex flex-wrap gap-1">
+                  {ZONE_TABS.map((z) => {
+                    const count =
+                      z.id === "all"
+                        ? draft.anchors.length
+                        : draft.anchors.filter((a) => a.zone === z.id).length;
+                    return (
+                      <button
+                        key={z.id}
+                        type="button"
+                        onClick={() => setActiveZone(z.id)}
+                        className={`rounded-lg px-2 py-1 text-[10px] font-semibold transition ${
+                          activeZone === z.id
+                            ? "bg-gold-500 text-carbon-950"
+                            : "bg-carbon-900 text-slate-400 hover:text-white"
+                        }`}
+                      >
+                        {z.label} ({count})
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {/* Scrollable Anchor List */}
-                <div className="max-h-44 space-y-1 overflow-y-auto pr-1">
-                  {draft.anchors.map((a) => {
+                <button
+                  type="button"
+                  onClick={handleVerifyCurrentZone}
+                  className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/15 py-1.5 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-500/25"
+                >
+                  <CheckCheck className="h-3.5 w-3.5" />
+                  {activeZone === "all" ? "一键确认全部 49 个锚点" : "一键确认当前区域所有锚点"}
+                </button>
+
+                {/* Scrollable 49-Part Anchor List */}
+                <div className="max-h-48 space-y-1 overflow-y-auto pr-1">
+                  {visibleAnchors.map((a) => {
                     const isSel = a.id === selectedAnchorId;
+                    const observed = a.evidence_status.startsWith("observed");
                     return (
                       <button
                         key={a.id}
@@ -599,15 +677,24 @@ export default function CarDatasetStudioPage() {
                           isSel
                             ? "bg-gold-500/20 text-gold-300 ring-1 ring-gold-500/60"
                             : "bg-carbon-900/70 text-slate-300 hover:bg-slate-800"
-                        }`}
+                        } ${!a.equipped ? "opacity-50" : ""}`}
                       >
-                        <span className="truncate">
-                          <strong className="font-mono">{a.id}</strong>{" "}
-                          <span className="text-[11px] text-slate-400">{a.name}</span>
+                        <span className="truncate pr-2">
+                          <strong className="font-mono text-[11px]">{a.id}</strong>{" "}
+                          <span className="font-medium">{a.label_zh || a.name}</span>
                         </span>
-                        <span className="flex items-center gap-1.5">
-                          <span className="font-mono text-[10px] text-slate-500">
-                            [{a.xyz[0].toFixed(2)},{a.xyz[1].toFixed(2)},{a.xyz[2].toFixed(2)}]
+                        <span className="flex shrink-0 items-center gap-1">
+                          {!a.equipped && (
+                            <span className="rounded bg-slate-800 px-1 text-[9px] text-slate-400">无此件</span>
+                          )}
+                          <span
+                            className={`rounded px-1 text-[9px] ${
+                              observed
+                                ? "bg-emerald-500/15 text-emerald-300"
+                                : "bg-amber-500/15 text-amber-300"
+                            }`}
+                          >
+                            {observed ? "实拍" : "缺图"}
                           </span>
                           {a.verified && <Check className="h-3.5 w-3.5 text-emerald-400" />}
                         </span>
@@ -616,57 +703,53 @@ export default function CarDatasetStudioPage() {
                   })}
                 </div>
 
-                {/* Selected Anchor Fine XYZ Editor */}
+                {/* Selected Anchor Fine Editor */}
                 {selectedAnchor && (
-                  <div className="space-y-2.5 rounded-xl border border-slate-800 bg-carbon-950/90 p-3 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-gold-400">
-                        精调锚点 {selectedAnchor.id}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateSelectedAnchor({ verified: !selectedAnchor.verified })}
-                        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                          selectedAnchor.verified
-                            ? "bg-emerald-500 text-carbon-950"
-                            : "border border-slate-700 bg-slate-800 text-slate-300"
-                        }`}
-                      >
-                        {selectedAnchor.verified ? "✓ 已确认" : "点击确认此锚点"}
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-2 rounded-xl border border-slate-800 bg-carbon-950/90 p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div>
-                        <label className="text-[10px] text-slate-500">语义名称 (Name)</label>
-                        <input
-                          type="text"
-                          value={selectedAnchor.name}
-                          onChange={(e) => updateSelectedAnchor({ name: e.target.value })}
-                          className="mt-0.5 w-full rounded border border-slate-700 bg-carbon-900 px-2 py-1 text-[11px] text-white"
-                        />
+                        <span className="font-bold text-gold-400">
+                          {selectedAnchor.id} · {selectedAnchor.label_zh || selectedAnchor.name}
+                        </span>
+                        <p className="text-[10px] text-slate-400">
+                          {selectedAnchor.label_en} • 需视角: {selectedAnchor.required_angle}
+                        </p>
                       </div>
-                      <div>
-                        <label className="text-[10px] text-slate-500">备注 (Note)</label>
-                        <input
-                          type="text"
-                          value={selectedAnchor.note}
-                          onChange={(e) => updateSelectedAnchor({ note: e.target.value })}
-                          placeholder="可选标注说明"
-                          className="mt-0.5 w-full rounded border border-slate-700 bg-carbon-900 px-2 py-1 text-[11px] text-white"
-                        />
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => updateSelectedAnchor({ equipped: !selectedAnchor.equipped })}
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                            selectedAnchor.equipped
+                              ? "bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-500/40"
+                              : "bg-slate-800 text-slate-400"
+                          }`}
+                        >
+                          {selectedAnchor.equipped ? "此车配备" : "此车无此件"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateSelectedAnchor({ verified: !selectedAnchor.verified })}
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                            selectedAnchor.verified
+                              ? "bg-emerald-500 text-carbon-950"
+                              : "border border-slate-700 bg-slate-800 text-slate-300"
+                          }`}
+                        >
+                          {selectedAnchor.verified ? "✓ 已确认" : "确认"}
+                        </button>
                       </div>
                     </div>
 
                     {(
                       [
-                        { idx: 0 as const, label: "X 左右 (m)", min: -1.6, max: 1.6, color: "text-rose-400" },
-                        { idx: 1 as const, label: "Y 高度 (m)", min: 0.0, max: 2.6, color: "text-emerald-400" },
-                        { idx: 2 as const, label: "Z 前后 (m)", min: -3.2, max: 3.2, color: "text-cyan-400" },
+                        { idx: 0 as const, label: "X 左右", min: -1.6, max: 1.6, color: "text-rose-400" },
+                        { idx: 1 as const, label: "Y 高度", min: 0.0, max: 2.6, color: "text-emerald-400" },
+                        { idx: 2 as const, label: "Z 前后", min: -3.2, max: 3.2, color: "text-cyan-400" },
                       ]
                     ).map(({ idx, label, min, max, color }) => (
                       <div key={idx} className="flex items-center gap-2">
-                        <span className={`w-16 text-[10px] font-semibold ${color}`}>{label}</span>
+                        <span className={`w-12 text-[10px] font-semibold ${color}`}>{label}</span>
                         <input
                           type="range"
                           min={min}
@@ -685,11 +768,21 @@ export default function CarDatasetStudioPage() {
                         />
                       </div>
                     ))}
+
+                    <input
+                      type="text"
+                      value={selectedAnchor.note}
+                      onChange={(e) => updateSelectedAnchor({ note: e.target.value })}
+                      placeholder="标注备注（如：隐藏式门把手 / 贯穿式尾灯 / 碳陶刹车）"
+                      className="w-full rounded border border-slate-700 bg-carbon-900 px-2 py-1 text-[11px] text-white"
+                    />
                   </div>
                 )}
               </>
             ) : (
-              <p className="py-12 text-center text-xs text-slate-500">生成 3D 锚点后，这里会显示全部 24+ 个可修改坐标。</p>
+              <p className="py-12 text-center text-xs text-slate-500">
+                生成 3D 模型后，这里将按车头 / 侧面 / 车尾 / 车顶 4 大区域展示全部 49 项部件锚点供确认修改。
+              </p>
             )}
           </div>
 
@@ -701,13 +794,13 @@ export default function CarDatasetStudioPage() {
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 py-3 text-xs font-bold text-carbon-950 transition hover:bg-emerald-400 disabled:opacity-50"
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              {saving ? "写入 Excel 中..." : "确认车型与锚点 → 存入 Excel 数据集 (.xlsx)"}
+              {saving ? "写入 Excel 中..." : "确认车型与 49 项锚点 → 存入 Excel (.xlsx)"}
             </button>
           )}
         </div>
       </div>
 
-      {/* Bottom: Saved Car Models Library (Reference Anytime + Excel Dataset Preview) */}
+      {/* Bottom: Saved Car Models Library */}
       <div className="glass-panel space-y-4 rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -716,7 +809,7 @@ export default function CarDatasetStudioPage() {
             </h2>
             <p className="text-xs text-slate-400">
               {backendOnline
-                ? "实时同步写入 backend/app/data/car_dataset.xlsx（含 car_dataset 主表 + anchors_long_format 逐锚点训练表）"
+                ? "实时同步写入 backend/app/data/car_dataset.xlsx（Sheet1: 6视角+49项展开特征列；Sheet2: 逐部件实拍/推断长表）"
                 : "当前为离线浏览模式（启动 FastAPI 后自动写入 .xlsx）"}
             </p>
           </div>
@@ -732,7 +825,7 @@ export default function CarDatasetStudioPage() {
 
         {records.length === 0 ? (
           <div className="rounded-xl border border-slate-800 bg-carbon-950/60 py-10 text-center text-xs text-slate-500">
-            还没有已建档的车型。上传第一张原版汽车图片并确认入库后，这里会列出车型并自动生成 Excel 训练数据集。
+            还没有已建档的车型。上传多角度原版汽车图片并确认入库后，这里会列出车型并自动生成 Excel 训练数据集。
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -741,15 +834,16 @@ export default function CarDatasetStudioPage() {
                 <tr>
                   <th className="py-2 pr-3">品牌 / 型号</th>
                   <th className="py-2 pr-3">类型 / 款式</th>
-                  <th className="py-2 pr-3">主色</th>
-                  <th className="py-2 pr-3">尺寸 (轴距/宽/高)</th>
-                  <th className="py-2 pr-3">已确认锚点</th>
+                  <th className="py-2 pr-3">多角度覆盖</th>
+                  <th className="py-2 pr-3">装配 / 确认锚点</th>
                   <th className="py-2 text-right">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/70">
                 {records.map((rec) => {
                   const vCount = rec.anchors.filter((a) => a.verified).length;
+                  const eqCount = rec.anchors.filter((a) => a.equipped).length;
+                  const angleCount = Object.keys(rec.angle_images || {}).length;
                   return (
                     <tr key={rec.record_id} className="hover:bg-slate-900/50">
                       <td className="py-2.5 pr-3">
@@ -766,20 +860,11 @@ export default function CarDatasetStudioPage() {
                         </span>{" "}
                         <span className="text-[11px] text-slate-400">{rec.body_style}</span>
                       </td>
-                      <td className="py-2.5 pr-3">
-                        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-slate-300">
-                          <span
-                            className="h-3.5 w-3.5 rounded-full border border-white/25"
-                            style={{ backgroundColor: rec.primary_hex }}
-                          />
-                          {rec.primary_hex}
-                        </span>
-                      </td>
                       <td className="py-2.5 pr-3 font-mono text-[11px] text-cyan-300">
-                        {rec.wheelbase_m}m / {rec.body_width_m}m / {rec.roof_height_m}m
+                        {angleCount}/6 视角 ({rec.angle_coverage_pct}%)
                       </td>
                       <td className="py-2.5 pr-3 font-mono text-[11px] text-emerald-300">
-                        {vCount} / {rec.anchors.length}
+                        装配 {eqCount} • 已确认 {vCount}/{rec.anchors.length}
                       </td>
                       <td className="py-2.5 text-right">
                         <div className="inline-flex items-center gap-1.5">
@@ -794,6 +879,7 @@ export default function CarDatasetStudioPage() {
                             type="button"
                             onClick={() => {
                               setDraft(rec);
+                              setActiveZone("front");
                               setSelectedAnchorId(rec.anchors[0]?.id ?? null);
                               window.scrollTo({ top: 0, behavior: "smooth" });
                             }}

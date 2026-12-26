@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 from datetime import datetime, timezone
 from io import BytesIO
 from pathlib import Path
@@ -23,6 +22,7 @@ DATASET_JSON_PATH = DATA_DIR / "car_dataset.json"
 DATASET_XLSX_PATH = DATA_DIR / "car_dataset.xlsx"
 UPLOADS_DIR = DATA_DIR / "dataset_uploads"
 
+ANGLE_SLOTS = ("front", "rear", "side_left", "side_right", "front_34", "top_roof")
 
 CHASSIS_GLB_MAP: dict[str, str] = {
     "chassis_porsche_911": "/assets/cars/porsche_911_gt3.glb",
@@ -43,12 +43,79 @@ VEHICLE_TYPE_TO_CHASSIS: dict[str, str] = {
     "hatchback": "chassis_porsche_911",
 }
 
+# Complete 49-Part Exterior Anchor Catalog across 4 zones (Front 13 + Side 17 + Rear 15 + Roof 4)
+# Normalized coordinates: (nx in [-1, 1] of half-width, ny in [0, 1] of roof_height, nz in [-1, 1] of half-length)
+EXTERIOR_49_TEMPLATE: list[dict[str, Any]] = [
+    # ==================== 1. 车头部分 Front (13) ====================
+    {"id": "F01", "zone": "front", "group": "front_body", "label_zh": "引擎盖 / 车盖", "label_en": "Hood / Bonnet", "angle": "front", "nxyz": [0.0, 0.68, 0.62]},
+    {"id": "F02", "zone": "front", "group": "front_body", "label_zh": "前保险杠", "label_en": "Front Bumper", "angle": "front", "nxyz": [0.0, 0.28, 0.99]},
+    {"id": "F03", "zone": "front", "group": "front_aero", "label_zh": "前唇 / 下扰流板", "label_en": "Front Lip / Splitter", "angle": "front", "nxyz": [0.0, 0.12, 1.02]},
+    {"id": "F04", "zone": "front", "group": "front_body", "label_zh": "进气格栅 / 中网", "label_en": "Grille", "angle": "front", "nxyz": [0.0, 0.36, 1.00]},
+    {"id": "F05", "zone": "front", "group": "front_trim", "label_zh": "车标 / Logo", "label_en": "Emblem / Badge", "angle": "front", "nxyz": [0.0, 0.50, 0.98]},
+    {"id": "F06", "zone": "front", "group": "front_trim", "label_zh": "前牌照框 / 车牌", "label_en": "Front License Plate", "angle": "front", "nxyz": [0.0, 0.24, 1.01]},
+    {"id": "F07", "zone": "front", "group": "lights", "label_zh": "前大灯", "label_en": "Headlights", "angle": "front", "nxyz": [-0.72, 0.48, 0.92]},
+    {"id": "F08", "zone": "front", "group": "lights", "label_zh": "日间行车灯 (DRL)", "label_en": "DRL", "angle": "front", "nxyz": [0.72, 0.45, 0.94]},
+    {"id": "F09", "zone": "front", "group": "lights", "label_zh": "前雾灯", "label_en": "Fog Lights", "angle": "front", "nxyz": [-0.76, 0.24, 0.96]},
+    {"id": "F10", "zone": "front", "group": "lights", "label_zh": "前转向灯", "label_en": "Front Turn Signals", "angle": "front", "nxyz": [0.80, 0.44, 0.90]},
+    {"id": "F11", "zone": "front", "group": "glass", "label_zh": "前挡风玻璃", "label_en": "Front Windshield", "angle": "front", "nxyz": [0.0, 0.84, 0.32]},
+    {"id": "F12", "zone": "front", "group": "front_trim", "label_zh": "雨刮器及喷水嘴", "label_en": "Wipers & Washer Nozzles", "angle": "front", "nxyz": [0.0, 0.69, 0.44]},
+    {"id": "F13", "zone": "front", "group": "sensors", "label_zh": "前雷达探头 / 前置摄像头", "label_en": "Front Parking Sensors / Camera", "angle": "front", "nxyz": [0.22, 0.32, 1.01]},
+
+    # ==================== 2. 车身侧面 Side (17) ====================
+    {"id": "S01", "zone": "side", "group": "side_body", "label_zh": "前翼子板 / 叶子板", "label_en": "Front Fender", "angle": "side_left", "nxyz": [-0.98, 0.52, 0.58]},
+    {"id": "S02", "zone": "side", "group": "side_body", "label_zh": "后翼子板 / 叶子板", "label_en": "Rear Fender / Quarter Panel", "angle": "side_left", "nxyz": [-0.99, 0.56, -0.58]},
+    {"id": "S03", "zone": "side", "group": "side_trim", "label_zh": "轮眉", "label_en": "Wheel Arch Trim", "angle": "side_left", "nxyz": [-1.01, 0.42, 0.60]},
+    {"id": "S04", "zone": "side", "group": "doors", "label_zh": "车门（前门 / 后门）", "label_en": "Doors (Front / Rear)", "angle": "side_left", "nxyz": [-0.98, 0.48, 0.02]},
+    {"id": "S05", "zone": "side", "group": "doors", "label_zh": "门把手", "label_en": "Door Handles", "angle": "side_left", "nxyz": [-1.00, 0.62, -0.10]},
+    {"id": "S06", "zone": "side", "group": "side_trim", "label_zh": "防擦条 / 车身饰条", "label_en": "Side Molding / Trim", "angle": "side_left", "nxyz": [-1.00, 0.34, 0.02]},
+    {"id": "S07", "zone": "side", "group": "side_aero", "label_zh": "侧裙", "label_en": "Side Skirts", "angle": "side_left", "nxyz": [-0.99, 0.14, 0.02]},
+    {"id": "S08", "zone": "side", "group": "side_body", "label_zh": "腰线 / 装饰细线", "label_en": "Character Line / Coachline", "angle": "side_left", "nxyz": [-0.99, 0.64, 0.16]},
+    {"id": "S09", "zone": "side", "group": "mirrors", "label_zh": "侧后视镜（含转向/盲区灯）", "label_en": "Side Mirrors", "angle": "side_left", "nxyz": [-1.14, 0.72, 0.30]},
+    {"id": "S10", "zone": "side", "group": "pillars", "label_zh": "A柱 / B柱 / C柱 / D柱", "label_en": "Pillars (A/B/C/D)", "angle": "side_left", "nxyz": [-0.74, 0.90, 0.08]},
+    {"id": "S11", "zone": "side", "group": "glass", "label_zh": "车窗玻璃 + 小三角窗", "label_en": "Side Windows & Quarter Glass", "angle": "side_left", "nxyz": [-0.82, 0.80, -0.04]},
+    {"id": "S12", "zone": "side", "group": "side_trim", "label_zh": "车窗镀铬 / 黑化压条", "label_en": "Window Trim", "angle": "side_left", "nxyz": [-0.86, 0.71, -0.04]},
+    {"id": "S13", "zone": "side", "group": "side_trim", "label_zh": "加油口盖 / 充电口盖", "label_en": "Fuel Door / Charging Port", "angle": "side_right", "nxyz": [0.99, 0.60, -0.58]},
+    {"id": "S14", "zone": "side", "group": "wheels", "label_zh": "轮胎", "label_en": "Tires", "angle": "side_left", "nxyz": [-0.96, 0.28, 0.60]},
+    {"id": "S15", "zone": "side", "group": "wheels", "label_zh": "轮毂 + 轮毂中心盖", "label_en": "Rims / Wheels & Center Caps", "angle": "side_left", "nxyz": [-1.00, 0.28, -0.58]},
+    {"id": "S16", "zone": "side", "group": "wheels", "label_zh": "刹车卡钳 & 刹车盘", "label_en": "Brake Calipers & Rotors", "angle": "side_left", "nxyz": [-0.92, 0.28, 0.56]},
+    {"id": "S17", "zone": "side", "group": "side_trim", "label_zh": "挡泥板", "label_en": "Mud Flaps", "angle": "side_left", "nxyz": [-0.96, 0.14, 0.42]},
+
+    # ==================== 3. 车尾部分 Rear (15) ====================
+    {"id": "R01", "zone": "rear", "group": "rear_body", "label_zh": "后备箱盖 / 尾门", "label_en": "Trunk Lid / Tailgate", "angle": "rear", "nxyz": [0.0, 0.64, -0.92]},
+    {"id": "R02", "zone": "rear", "group": "rear_aero", "label_zh": "尾翼 / 扰流板", "label_en": "Spoiler / Rear Wing", "angle": "rear", "nxyz": [0.0, 0.78, -0.94]},
+    {"id": "R03", "zone": "rear", "group": "glass", "label_zh": "后挡风玻璃", "label_en": "Rear Windshield", "angle": "rear", "nxyz": [0.0, 0.84, -0.54]},
+    {"id": "R04", "zone": "rear", "group": "rear_trim", "label_zh": "后雨刮器", "label_en": "Rear Wiper", "angle": "rear", "nxyz": [0.0, 0.72, -0.82]},
+    {"id": "R05", "zone": "rear", "group": "lights", "label_zh": "尾灯", "label_en": "Taillights", "angle": "rear", "nxyz": [-0.72, 0.56, -0.97]},
+    {"id": "R06", "zone": "rear", "group": "lights", "label_zh": "刹车灯 + 高位刹车灯", "label_en": "Brake Lights & CHMSL", "angle": "rear", "nxyz": [0.0, 0.90, -0.68]},
+    {"id": "R07", "zone": "rear", "group": "lights", "label_zh": "后转向灯", "label_en": "Rear Turn Signals", "angle": "rear", "nxyz": [0.78, 0.56, -0.96]},
+    {"id": "R08", "zone": "rear", "group": "lights", "label_zh": "倒车灯", "label_en": "Reverse Lights", "angle": "rear", "nxyz": [0.54, 0.54, -0.98]},
+    {"id": "R09", "zone": "rear", "group": "lights", "label_zh": "后雾灯 / 反光片", "label_en": "Rear Fog Light / Reflectors", "angle": "rear", "nxyz": [-0.66, 0.28, -0.99]},
+    {"id": "R10", "zone": "rear", "group": "rear_body", "label_zh": "后保险杠", "label_en": "Rear Bumper", "angle": "rear", "nxyz": [0.0, 0.32, -1.00]},
+    {"id": "R11", "zone": "rear", "group": "rear_aero", "label_zh": "后扩散器", "label_en": "Rear Diffuser", "angle": "rear", "nxyz": [0.0, 0.14, -0.99]},
+    {"id": "R12", "zone": "rear", "group": "rear_aero", "label_zh": "排气管 / 尾喉", "label_en": "Exhaust Pipes / Tips", "angle": "rear", "nxyz": [0.46, 0.15, -1.01]},
+    {"id": "R13", "zone": "rear", "group": "rear_trim", "label_zh": "车尾标识 / 车型字母", "label_en": "Model Badges / Lettering", "angle": "rear", "nxyz": [0.0, 0.58, -0.98]},
+    {"id": "R14", "zone": "rear", "group": "rear_trim", "label_zh": "后牌照框 / 车牌 + 牌照灯", "label_en": "Rear License Plate & Light", "angle": "rear", "nxyz": [0.0, 0.36, -1.00]},
+    {"id": "R15", "zone": "rear", "group": "sensors", "label_zh": "倒车影像摄像头 / 后雷达探头", "label_en": "Rear Camera & Parking Sensors", "angle": "rear", "nxyz": [0.18, 0.42, -1.00]},
+
+    # ==================== 4. 车顶部分 Roof (4) ====================
+    {"id": "T01", "zone": "roof", "group": "roof_body", "label_zh": "车顶面板", "label_en": "Roof Panel", "angle": "top_roof", "nxyz": [0.0, 1.00, -0.06]},
+    {"id": "T02", "zone": "roof", "group": "glass", "label_zh": "天窗 / 全景天幕", "label_en": "Sunroof / Panoramic Roof", "angle": "top_roof", "nxyz": [0.0, 1.01, 0.04]},
+    {"id": "T03", "zone": "roof", "group": "roof_trim", "label_zh": "鲨鱼鳍天线 / 传统天线", "label_en": "Shark Fin / Roof Antenna", "angle": "top_roof", "nxyz": [0.0, 1.06, -0.34]},
+    {"id": "T04", "zone": "roof", "group": "roof_trim", "label_zh": "车顶行李架", "label_en": "Roof Rails", "angle": "top_roof", "nxyz": [-0.58, 1.03, -0.08]},
+]
+
 
 class CarAnchorPoint(BaseModel):
     id: str
     name: str
+    label_zh: str = ""
+    label_en: str = ""
+    zone: str = "front"
     group: str = "custom"
     xyz: list[float] = Field(min_length=3, max_length=3)
+    equipped: bool = True
+    required_angle: str = "front"
+    evidence_status: str = "inferred_needs_photo"
     verified: bool = False
     note: str = ""
 
@@ -66,6 +133,8 @@ class CarDatasetRecord(BaseModel):
     base_chassis_id: str = "chassis_porsche_911"
     glb_url: str = "/assets/cars/porsche_911_gt3.glb"
     image_filename: str = ""
+    angle_images: dict[str, str] = Field(default_factory=dict)
+    angle_coverage_pct: float = 0.0
     image_aspect_ratio: float = 1.6
     wheelbase_m: float = 2.58
     body_width_m: float = 1.88
@@ -82,9 +151,7 @@ def _guess_chassis_and_type(
     model_hint: str,
     type_hint: str,
 ) -> tuple[str, str, str, str]:
-    """Infer (brand, model_name, vehicle_type, base_chassis_id) from hints/filename."""
     probe = f"{brand_hint} {model_hint} {type_hint} {filename}".lower()
-
     vtype = type_hint.strip().lower() if type_hint and type_hint.strip() else ""
     if not vtype:
         if any(k in probe for k in ("suv", "g63", "g-class", "jeep", "rover", "越野", "吉普")):
@@ -125,23 +192,77 @@ def _guess_chassis_and_type(
     return brand, model_name, vtype, chassis_id
 
 
+def _is_part_default_equipped(part_id: str, vtype: str, chassis_id: str) -> bool:
+    is_suv_or_hatch = vtype in ("suv", "offroad", "hatchback") or chassis_id == "chassis_mercedes_g63"
+    is_ev = chassis_id == "chassis_tesla_cybertruck"
+    if part_id in ("T04", "R04", "S17") and not is_suv_or_hatch:
+        return False
+    if part_id == "R12" and is_ev:
+        return False
+    return True
+
+
+def _evidence_for_angle(required_angle: str, uploaded_angles: set[str]) -> str:
+    if required_angle in uploaded_angles:
+        return "observed_from_photo"
+    if required_angle in ("front", "side_left") and "front_34" in uploaded_angles:
+        return "observed_partial_34"
+    return "inferred_needs_photo"
+
+
+def build_49_exterior_anchors(
+    chassis_id: str,
+    vtype: str,
+    uploaded_angles: set[str],
+) -> list[CarAnchorPoint]:
+    """Generate all 49 exterior component 3D anchors scaled to the chassis's real metric dimensions."""
+    skel = skeleton_24_service.get_skeleton(chassis_id) or skeleton_24_service.get_skeleton("chassis_porsche_911")
+    metrics = skel.get("metrics", {}) if skel else {}
+    half_w = float(metrics.get("body_width_m", 1.88)) * 0.5
+    roof_h = float(metrics.get("roof_height_m", 1.30))
+    # Approximate half-length from aspect_ratio * roof_height * 0.5
+    half_l = max(2.1, float(metrics.get("aspect_ratio", 3.45)) * roof_h * 0.5)
+
+    anchors: list[CarAnchorPoint] = []
+    for item in EXTERIOR_49_TEMPLATE:
+        nx, ny, nz = item["nxyz"]
+        x = round(nx * half_w, 3)
+        y = round(ny * roof_h, 3)
+        z = round(nz * half_l, 3)
+        req_angle = item["angle"]
+        anchors.append(
+            CarAnchorPoint(
+                id=item["id"],
+                name=item["label_en"],
+                label_zh=item["label_zh"],
+                label_en=item["label_en"],
+                zone=item["zone"],
+                group=item["group"],
+                xyz=[x, y, z],
+                equipped=_is_part_default_equipped(item["id"], vtype, chassis_id),
+                required_angle=req_angle,
+                evidence_status=_evidence_for_angle(req_angle, uploaded_angles),
+                verified=False,
+                note="",
+            )
+        )
+    return anchors
+
+
 def recompute_metrics_from_anchors(anchors: list[CarAnchorPoint]) -> dict[str, float]:
     """Recompute real-world wheelbase, body width, roof height, and aspect ratio from 3D anchor XYZ."""
-    kp = {a.id: a.xyz for a in anchors}
+    amap = {a.id: a.xyz for a in anchors}
     wheelbase = 2.58
-    if "KP01" in kp and "KP03" in kp:
-        wheelbase = abs(kp["KP01"][2] - kp["KP03"][2])
+    if "S14" in amap and "S15" in amap:
+        wheelbase = abs(amap["S14"][2] - amap["S15"][2])
+    elif "KP01" in amap and "KP03" in amap:
+        wheelbase = abs(amap["KP01"][2] - amap["KP03"][2])
 
-    body_width = 1.88
-    if "KP01" in kp and "KP02" in kp:
-        body_width = abs(kp["KP02"][0] - kp["KP01"][0]) + 0.16
-    elif "KP17" in kp and "KP18" in kp:
-        body_width = abs(kp["KP18"][0] - kp["KP17"][0])
+    xs = [abs(a.xyz[0]) for a in anchors if a.zone == "side" and a.id != "S09"]
+    body_width = (max(xs) * 2.0) if xs else 1.88
 
-    roof_height = 1.30
-    roof_ys = [kp[k][1] for k in ("KP05", "KP06", "KP07", "KP08", "KP09", "KP10") if k in kp]
-    if roof_ys:
-        roof_height = max(roof_ys)
+    roof_ys = [a.xyz[1] for a in anchors if a.zone == "roof" and a.id in ("T01", "T02")]
+    roof_height = max(roof_ys) if roof_ys else 1.30
 
     zs = [a.xyz[2] for a in anchors]
     length = (max(zs) - min(zs)) if len(zs) >= 2 else 4.5
@@ -156,54 +277,52 @@ def recompute_metrics_from_anchors(anchors: list[CarAnchorPoint]) -> dict[str, f
 
 
 def generate_initial_car_record(
-    filename: str,
-    image_bytes: bytes | None,
+    angle_files: dict[str, tuple[str, bytes]],
     brand_hint: str = "",
     model_hint: str = "",
     type_hint: str = "",
     body_style: str = "standard",
     year: int = 2025,
 ) -> CarDatasetRecord:
-    """Analyze an uploaded original car photo, select/generate 3D model, and auto-annotate all 24 feature anchors."""
-    brand, model_name, vtype, chassis_id = _guess_chassis_and_type(filename, brand_hint, model_hint, type_hint)
-    palette = extract_dominant_palette(image_bytes)
+    """Analyze multi-angle original car photos, map/generate 3D model, and auto-annotate all 49 exterior anchors."""
+    uploaded_angles = set(angle_files.keys())
+    primary_filename = "original_car.png"
+    primary_bytes: bytes | None = None
+    for preferred in ("front_34", "front", "side_left", "side_right", "rear", "top_roof"):
+        if preferred in angle_files:
+            primary_filename, primary_bytes = angle_files[preferred]
+            break
+
+    brand, model_name, vtype, chassis_id = _guess_chassis_and_type(
+        primary_filename, brand_hint, model_hint, type_hint
+    )
+    palette = extract_dominant_palette(primary_bytes)
     img_aspect = 1.6
-    if image_bytes:
+    if primary_bytes:
         try:
-            img = Image.open(BytesIO(image_bytes))
+            img = Image.open(BytesIO(primary_bytes))
             w, h = img.size
             img_aspect = round(w / max(1, h), 3)
         except Exception:
             pass
 
-    skel = skeleton_24_service.get_skeleton(chassis_id) or skeleton_24_service.get_skeleton("chassis_porsche_911")
-    anchors: list[CarAnchorPoint] = []
-    if skel:
-        for kp in skel.get("keypoints", []):
-            anchors.append(
-                CarAnchorPoint(
-                    id=kp["id"],
-                    name=kp["name"],
-                    group=kp["group"],
-                    xyz=[round(float(v), 3) for v in kp["xyz"]],
-                    verified=False,
-                    note="",
-                )
-            )
-
+    anchors = build_49_exterior_anchors(chassis_id, vtype, uploaded_angles)
     metrics = recompute_metrics_from_anchors(anchors)
     record_id = f"car_{uuid4().hex[:8]}"
 
-    # Archive reference image locally if provided
-    if image_bytes:
+    angle_images: dict[str, str] = {}
+    for angle_key, (fname, data) in angle_files.items():
+        angle_images[angle_key] = fname
         try:
             UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
-            ext = Path(filename).suffix.lower() or ".png"
+            ext = Path(fname).suffix.lower() or ".png"
             if ext not in (".png", ".jpg", ".jpeg", ".webp"):
                 ext = ".png"
-            (UPLOADS_DIR / f"{record_id}{ext}").write_bytes(image_bytes)
+            (UPLOADS_DIR / f"{record_id}_{angle_key}{ext}").write_bytes(data)
         except Exception:
             pass
+
+    coverage_pct = round((len(uploaded_angles) / len(ANGLE_SLOTS)) * 100.0, 1)
 
     return CarDatasetRecord(
         record_id=record_id,
@@ -216,20 +335,22 @@ def generate_initial_car_record(
         secondary_hex=palette[1] if len(palette) > 1 else "#1E293B",
         base_chassis_id=chassis_id,
         glb_url=CHASSIS_GLB_MAP.get(chassis_id, "/assets/cars/porsche_911_gt3.glb"),
-        image_filename=filename,
+        image_filename=primary_filename,
+        angle_images=angle_images,
+        angle_coverage_pct=coverage_pct,
         image_aspect_ratio=img_aspect,
         wheelbase_m=metrics["wheelbase_m"],
         body_width_m=metrics["body_width_m"],
         roof_height_m=metrics["roof_height_m"],
         aspect_ratio=metrics["aspect_ratio"],
         verified=False,
-        notes="Auto-generated from original car image — please verify/adjust 3D anchors and vehicle type.",
+        notes=f"Uploaded {len(uploaded_angles)}/6 camera angles ({coverage_pct}% coverage). Review & verify all 49 exterior anchors.",
         anchors=anchors,
     )
 
 
 class CarDatasetStore:
-    """Manages verified car reference models & exports AI-training-ready Excel (.xlsx) datasets."""
+    """Manages verified multi-angle car reference models & exports AI-training-ready Excel (.xlsx) datasets."""
 
     def __init__(self, json_path: Path = DATASET_JSON_PATH, xlsx_path: Path = DATASET_XLSX_PATH) -> None:
         self._json_path = json_path
@@ -265,6 +386,7 @@ class CarDatasetStore:
         record.body_width_m = metrics["body_width_m"]
         record.roof_height_m = metrics["roof_height_m"]
         record.aspect_ratio = metrics["aspect_ratio"]
+        record.angle_coverage_pct = round((len(record.angle_images) / len(ANGLE_SLOTS)) * 100.0, 1)
         if not record.glb_url:
             record.glb_url = CHASSIS_GLB_MAP.get(record.base_chassis_id, "/assets/cars/porsche_911_gt3.glb")
         self._records[record.record_id] = record
@@ -297,7 +419,7 @@ class CarDatasetStore:
         center_align = Alignment(horizontal="center", vertical="center")
 
         # --------------------------------------------------------------
-        # Sheet 1: car_dataset (1 row per vehicle, ML/AI training ready)
+        # Sheet 1: car_dataset (1 row per vehicle, multi-angle + 49 anchors)
         # --------------------------------------------------------------
         ws1 = wb.active
         ws1.title = "car_dataset"
@@ -315,22 +437,29 @@ class CarDatasetStore:
             "secondary_hex",
             "base_chassis_id",
             "glb_url",
-            "image_filename",
-            "image_aspect_ratio",
+            "angle_coverage_pct",
+            "img_front",
+            "img_rear",
+            "img_side_left",
+            "img_side_right",
+            "img_front_34",
+            "img_top_roof",
             "wheelbase_m",
             "body_width_m",
             "roof_height_m",
             "aspect_ratio",
+            "equipped_anchor_count",
+            "observed_anchor_count",
             "verified_anchor_count",
             "total_anchor_count",
             "notes",
             "anchors_json",
         ]
-        # Flattened numeric KP01..KP24 XYZ columns for direct Pandas/PyTorch training
+        # Flattened numeric XYZ columns for all 49 exterior anchors (147 ML columns!)
+        anchor_ids = [item["id"] for item in EXTERIOR_49_TEMPLATE]
         kp_headers: list[str] = []
-        for idx in range(1, 25):
-            kp_id = f"KP{idx:02d}"
-            kp_headers.extend([f"{kp_id}_x", f"{kp_id}_y", f"{kp_id}_z"])
+        for aid in anchor_ids:
+            kp_headers.extend([f"{aid}_x", f"{aid}_y", f"{aid}_z"])
 
         all_headers = base_headers + kp_headers
         ws1.append(all_headers)
@@ -342,7 +471,9 @@ class CarDatasetStore:
 
         records = self.list_records()
         for rec in records:
-            kp_map = {a.id: a.xyz for a in rec.anchors}
+            amap = {a.id: a for a in rec.anchors}
+            equipped_count = sum(1 for a in rec.anchors if a.equipped)
+            observed_count = sum(1 for a in rec.anchors if a.evidence_status.startswith("observed"))
             verified_count = sum(1 for a in rec.anchors if a.verified)
             row: list[Any] = [
                 rec.record_id,
@@ -357,21 +488,28 @@ class CarDatasetStore:
                 rec.secondary_hex,
                 rec.base_chassis_id,
                 rec.glb_url,
-                rec.image_filename,
-                rec.image_aspect_ratio,
+                rec.angle_coverage_pct,
+                rec.angle_images.get("front", ""),
+                rec.angle_images.get("rear", ""),
+                rec.angle_images.get("side_left", ""),
+                rec.angle_images.get("side_right", ""),
+                rec.angle_images.get("front_34", ""),
+                rec.angle_images.get("top_roof", ""),
                 rec.wheelbase_m,
                 rec.body_width_m,
                 rec.roof_height_m,
                 rec.aspect_ratio,
+                equipped_count,
+                observed_count,
                 verified_count,
                 len(rec.anchors),
                 rec.notes,
                 json.dumps([a.model_dump() for a in rec.anchors], ensure_ascii=False),
             ]
-            for idx in range(1, 25):
-                xyz = kp_map.get(f"KP{idx:02d}")
-                if xyz:
-                    row.extend([xyz[0], xyz[1], xyz[2]])
+            for aid in anchor_ids:
+                a = amap.get(aid)
+                if a and a.equipped:
+                    row.extend([a.xyz[0], a.xyz[1], a.xyz[2]])
                 else:
                     row.extend([None, None, None])
             ws1.append(row)
@@ -381,7 +519,7 @@ class CarDatasetStore:
             ws1.column_dimensions[get_column_letter(col_idx)].width = 18
 
         # --------------------------------------------------------------
-        # Sheet 2: anchors_long_format (1 row per 3D anchor keypoint)
+        # Sheet 2: anchors_long_format (49+ rows per vehicle, zone + evidence)
         # --------------------------------------------------------------
         ws2 = wb.create_sheet(title="anchors_long_format")
         anchor_headers = [
@@ -390,9 +528,13 @@ class CarDatasetStore:
             "model_name",
             "vehicle_type",
             "body_style",
-            "kp_id",
-            "kp_name",
-            "kp_group",
+            "anchor_id",
+            "zone",
+            "label_zh",
+            "label_en",
+            "equipped",
+            "required_angle",
+            "evidence_status",
             "x_m",
             "y_m",
             "z_m",
@@ -416,8 +558,12 @@ class CarDatasetStore:
                         rec.vehicle_type,
                         rec.body_style,
                         a.id,
-                        a.name,
-                        a.group,
+                        a.zone,
+                        a.label_zh or a.name,
+                        a.label_en or a.name,
+                        a.equipped,
+                        a.required_angle,
+                        a.evidence_status,
                         a.xyz[0],
                         a.xyz[1],
                         a.xyz[2],
@@ -428,7 +574,7 @@ class CarDatasetStore:
 
         ws2.freeze_panes = "D2"
         for col_idx in range(1, len(anchor_headers) + 1):
-            ws2.column_dimensions[get_column_letter(col_idx)].width = 16
+            ws2.column_dimensions[get_column_letter(col_idx)].width = 18
 
         return wb
 

@@ -12,21 +12,48 @@ router = APIRouter(prefix="/dataset", tags=["Car Reference Dataset & Excel Expor
 
 
 @router.post("/generate-3d-anchors", response_model=CarDatasetRecord)
-async def generate_3d_anchors_from_car_image(
-    file: UploadFile = File(...),
+async def generate_3d_anchors_from_car_images(
+    front: UploadFile | None = File(default=None),
+    rear: UploadFile | None = File(default=None),
+    side_left: UploadFile | None = File(default=None),
+    side_right: UploadFile | None = File(default=None),
+    front_34: UploadFile | None = File(default=None),
+    top_roof: UploadFile | None = File(default=None),
+    file: UploadFile | None = File(default=None),
     brand_hint: str = Form(default=""),
     model_hint: str = Form(default=""),
     type_hint: str = Form(default=""),
     body_style: str = Form(default="standard"),
     year: int = Form(default=2025),
 ) -> CarDatasetRecord:
-    """Upload an original car image, map/generate its 3D model, and auto-annotate all 24 semantic anchors."""
-    content = await file.read()
-    if len(content) > 15 * 1024 * 1024:
-        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Image exceeds 15MB")
+    """Upload multi-angle original car photos (up to 6 views), map/generate 3D model, and auto-annotate all 49 exterior anchors."""
+    angle_inputs = {
+        "front": front,
+        "rear": rear,
+        "side_left": side_left,
+        "side_right": side_right,
+        "front_34": front_34,
+        "top_roof": top_roof,
+    }
+    angle_files: dict[str, tuple[str, bytes]] = {}
+    for angle_key, upload in angle_inputs.items():
+        if upload is not None:
+            content = await upload.read()
+            if len(content) > 15 * 1024 * 1024:
+                raise HTTPException(
+                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                    detail=f"Image {angle_key} exceeds 15MB",
+                )
+            if content:
+                angle_files[angle_key] = (upload.filename or f"{angle_key}.png", content)
+
+    if not angle_files and file is not None:
+        content = await file.read()
+        if content:
+            angle_files["front_34"] = (file.filename or "car.png", content)
+
     return generate_initial_car_record(
-        filename=file.filename or "original_car.png",
-        image_bytes=content,
+        angle_files=angle_files,
         brand_hint=brand_hint,
         model_hint=model_hint,
         type_hint=type_hint,

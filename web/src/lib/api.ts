@@ -497,11 +497,20 @@ export async function getColabStatusApi(): Promise<ColabStatus> {
 // =========================================================================
 // Car Reference 3D Anchor Digitization & Excel Dataset API
 // =========================================================================
+export type CarAngleKey = "front" | "rear" | "side_left" | "side_right" | "front_34" | "top_roof";
+export type ExteriorAnchorZone = "front" | "side" | "rear" | "roof";
+
 export interface CarAnchorPoint {
   id: string;
   name: string;
+  label_zh: string;
+  label_en: string;
+  zone: ExteriorAnchorZone | string;
   group: string;
   xyz: [number, number, number];
+  equipped: boolean;
+  required_angle: CarAngleKey | string;
+  evidence_status: "observed_from_photo" | "observed_partial_34" | "inferred_needs_photo" | string;
   verified: boolean;
   note: string;
 }
@@ -519,6 +528,8 @@ export interface CarDatasetRecord {
   base_chassis_id: string;
   glb_url: string;
   image_filename: string;
+  angle_images: Record<string, string>;
+  angle_coverage_pct: number;
   image_aspect_ratio: number;
   wheelbase_m: number;
   body_width_m: number;
@@ -530,11 +541,14 @@ export interface CarDatasetRecord {
 }
 
 export async function generateCar3dAnchorsApi(
-  file: File,
+  angleFiles: Partial<Record<CarAngleKey, File>>,
   meta: { brand_hint: string; model_hint: string; type_hint: string; body_style: string; year: number }
 ): Promise<CarDatasetRecord> {
   const form = new FormData();
-  form.append("file", file);
+  (Object.keys(angleFiles) as CarAngleKey[]).forEach((angleKey) => {
+    const f = angleFiles[angleKey];
+    if (f) form.append(angleKey, f);
+  });
   form.append("brand_hint", meta.brand_hint);
   form.append("model_hint", meta.model_hint);
   form.append("type_hint", meta.type_hint);

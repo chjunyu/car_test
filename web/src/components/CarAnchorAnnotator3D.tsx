@@ -11,35 +11,24 @@ interface CarAnchorAnnotator3DProps {
   glbUrl: string;
   primaryHex: string;
   anchors: CarAnchorPoint[];
+  activeZoneFilter: "all" | "front" | "side" | "rear" | "roof";
   selectedAnchorId: string | null;
   xray: boolean;
   onSelectAnchor: (id: string) => void;
 }
 
-const GROUP_COLORS: Record<string, number> = {
-  wheels: 0x22d3ee,
-  pillars: 0xfacc15,
-  lights: 0xfb923c,
-  mirrors: 0xc084fc,
-  doors: 0x34d399,
-  mounts: 0xf43f5e,
-  custom: 0x38bdf8,
+const ZONE_COLORS: Record<string, number> = {
+  front: 0x22d3ee,
+  side: 0xc084fc,
+  rear: 0xf43f5e,
+  roof: 0xf59e0b,
 };
-
-const SKELETON_EDGES: Array<[string, string]> = [
-  ["KP01", "KP02"], ["KP03", "KP04"], ["KP01", "KP03"], ["KP02", "KP04"],
-  ["KP05", "KP06"], ["KP07", "KP08"], ["KP09", "KP10"],
-  ["KP05", "KP07"], ["KP07", "KP09"], ["KP06", "KP08"], ["KP08", "KP10"],
-  ["KP11", "KP12"], ["KP13", "KP14"],
-  ["KP15", "KP16"],
-  ["KP17", "KP18"], ["KP19", "KP20"],
-  ["KP24", "KP21"], ["KP21", "KP22"], ["KP22", "KP23"],
-];
 
 export function CarAnchorAnnotator3D({
   glbUrl,
   primaryHex,
   anchors,
+  activeZoneFilter,
   selectedAnchorId,
   xray,
   onSelectAnchor,
@@ -92,7 +81,6 @@ export function CarAnchorAnnotator3D({
     key.position.set(5, 10, 6);
     scene.add(key);
 
-    // Subtle metric reference grid (1m squares)
     const grid = new THREE.GridHelper(10, 20, 0x334155, 0x1e293b);
     grid.position.y = 0.002;
     scene.add(grid);
@@ -103,7 +91,6 @@ export function CarAnchorAnnotator3D({
     carRootRef.current = carRoot;
     anchorRootRef.current = anchorRoot;
 
-    // Click raycaster for 3D anchor spheres
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let downX = 0;
@@ -202,30 +189,42 @@ export function CarAnchorAnnotator3D({
     if (carRoot) applyBodyVisuals(carRoot, primaryHex, xray);
   }, [primaryHex, xray]);
 
-  // 4) Rebuild interactive 3D feature anchors + skeleton lines + selected XYZ gizmo
+  // 4) Rebuild all 49 exterior anchor spheres (filtered by zone, dimmed if unequipped)
   useEffect(() => {
     const anchorRoot = anchorRootRef.current;
     if (!anchorRoot) return;
     while (anchorRoot.children.length > 0) anchorRoot.remove(anchorRoot.children[0]);
 
-    const sphereGeo = new THREE.SphereGeometry(0.068, 16, 16);
-    const selectedRingGeo = new THREE.TorusGeometry(0.115, 0.014, 10, 28);
-    const verifiedRingGeo = new THREE.TorusGeometry(0.095, 0.01, 8, 24);
+    const sphereGeo = new THREE.SphereGeometry(0.052, 14, 14);
+    const selectedRingGeo = new THREE.TorusGeometry(0.095, 0.013, 10, 28);
+    const verifiedRingGeo = new THREE.TorusGeometry(0.075, 0.008, 8, 20);
 
-    const posMap = new Map<string, THREE.Vector3>();
     for (const a of anchors) {
+      if (activeZoneFilter !== "all" && a.zone !== activeZoneFilter && a.id !== selectedAnchorId) {
+        continue;
+      }
       const pos = new THREE.Vector3(a.xyz[0], a.xyz[1], a.xyz[2]);
-      posMap.set(a.id, pos);
-
       const isSelected = a.id === selectedAnchorId;
-      const color = isSelected ? 0xfacc15 : a.verified ? 0x10b981 : GROUP_COLORS[a.group] ?? 0x38bdf8;
+      const color = isSelected
+        ? 0xfacc15
+        : !a.equipped
+          ? 0x475569
+          : a.verified
+            ? 0x10b981
+            : ZONE_COLORS[a.zone] ?? 0x38bdf8;
+
       const mesh = new THREE.Mesh(
         sphereGeo,
-        new THREE.MeshBasicMaterial({ color, depthTest: false })
+        new THREE.MeshBasicMaterial({
+          color,
+          transparent: !a.equipped && !isSelected,
+          opacity: !a.equipped && !isSelected ? 0.35 : 1.0,
+          depthTest: false,
+        })
       );
       mesh.position.copy(pos);
-      mesh.scale.setScalar(isSelected ? 1.45 : 1.0);
-      mesh.renderOrder = 20;
+      mesh.scale.setScalar(isSelected ? 1.55 : a.equipped ? 1.0 : 0.72);
+      mesh.renderOrder = isSelected ? 25 : 20;
       mesh.userData.anchorId = a.id;
       anchorRoot.add(mesh);
 
@@ -235,15 +234,14 @@ export function CarAnchorAnnotator3D({
           new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false })
         );
         halo.position.copy(pos);
-        halo.renderOrder = 21;
+        halo.renderOrder = 26;
         anchorRoot.add(halo);
 
-        // 3D RGB XYZ axis helper at selected anchor so user clearly sees X/Y/Z directions
         const axes = new THREE.AxesHelper(0.36);
         axes.position.copy(pos);
-        axes.renderOrder = 22;
+        axes.renderOrder = 27;
         anchorRoot.add(axes);
-      } else if (a.verified) {
+      } else if (a.verified && a.equipped) {
         const ring = new THREE.Mesh(
           verifiedRingGeo,
           new THREE.MeshBasicMaterial({ color: 0x34d399, depthTest: false })
@@ -253,22 +251,7 @@ export function CarAnchorAnnotator3D({
         anchorRoot.add(ring);
       }
     }
-
-    const linePts: THREE.Vector3[] = [];
-    for (const [idA, idB] of SKELETON_EDGES) {
-      const pa = posMap.get(idA);
-      const pb = posMap.get(idB);
-      if (pa && pb) linePts.push(pa, pb);
-    }
-    if (linePts.length > 0) {
-      const lines = new THREE.LineSegments(
-        new THREE.BufferGeometry().setFromPoints(linePts),
-        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78, depthTest: false })
-      );
-      lines.renderOrder = 15;
-      anchorRoot.add(lines);
-    }
-  }, [anchors, selectedAnchorId]);
+  }, [anchors, activeZoneFilter, selectedAnchorId]);
 
   const sel = anchors.find((a) => a.id === selectedAnchorId);
 
@@ -282,20 +265,21 @@ export function CarAnchorAnnotator3D({
       )}
       {sel && (
         <div className="pointer-events-none absolute left-3 top-3 rounded-lg border border-gold-500/40 bg-black/80 px-3 py-1.5 text-[11px] text-gold-300 backdrop-blur">
-          当前选中锚点：<strong>{sel.id}</strong> ({sel.name}) • XYZ: [{sel.xyz[0].toFixed(2)}, {sel.xyz[1].toFixed(2)},{" "}
-          {sel.xyz[2].toFixed(2)}] m
+          当前锚点：<strong>{sel.id}</strong> {sel.label_zh || sel.name} • XYZ: [{sel.xyz[0].toFixed(2)},{" "}
+          {sel.xyz[1].toFixed(2)}, {sel.xyz[2].toFixed(2)}] m{" "}
+          {sel.evidence_status.startsWith("observed") ? "• ✓实拍覆盖" : "• ⚠缺该视角照片"}
         </div>
       )}
       <div className="pointer-events-none absolute right-3 top-3 flex flex-wrap gap-1.5 rounded-lg bg-black/75 px-2.5 py-1.5 text-[10px] backdrop-blur">
-        <span className="text-gold-400">● 选中(含XYZ轴)</span>
+        <span className="text-gold-400">● 选中</span>
         <span className="text-emerald-400">● 已确认</span>
-        <span className="text-cyan-400">● 车轮</span>
-        <span className="text-yellow-400">● 车柱</span>
-        <span className="text-orange-400">● 灯光</span>
-        <span className="text-rose-400">● 挂载点</span>
+        <span className="text-cyan-400">● 车头</span>
+        <span className="text-purple-400">● 侧面</span>
+        <span className="text-rose-400">● 车尾</span>
+        <span className="text-amber-400">● 车顶</span>
       </div>
       <div className="pointer-events-none absolute bottom-3 left-3 rounded-lg bg-black/70 px-2.5 py-1 text-[11px] text-slate-300 backdrop-blur">
-        拖拽旋转 360° • 点击任意 3D 锚点球即可在右侧精调 XYZ 坐标并确认
+        拖拽旋转 360° • 点击 3D 锚点球或右侧 4 大区域列表精调坐标 • 灰点为未装配配件
       </div>
     </div>
   );
