@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Box,
   Camera,
   Check,
   CheckCheck,
@@ -25,6 +26,7 @@ import {
   listCarDatasetRecordsApi,
   resolveChassisGlbUrl,
   saveCarDatasetRecordApi,
+  uploadExternalGlbApi,
   type AnalyzeCreatureResponse,
   type CarAnchorPoint,
   type CarAngleKey,
@@ -296,6 +298,33 @@ export default function CarDatasetStudioPage() {
     }
   };
 
+  const handleImportExternalGlb = async (glbFile: File | null) => {
+    if (!glbFile) return;
+    setGenerating(true);
+    setStatusMsg(null);
+    try {
+      const imported = await uploadExternalGlbApi(glbFile, {
+        brand_hint: brandHint,
+        model_hint: modelHint,
+        type_hint: typeHint,
+        body_style: bodyStyleHint,
+        year: yearHint,
+        primary_hex: draft?.primary_hex || "#1864C8",
+      });
+      setDraft(imported);
+      setActiveZone("front");
+      setSelectedAnchorId(imported.anchors[0]?.id ?? null);
+      setBackendOnline(true);
+      setStatusMsg(
+        `已成功导入外部高精度 3D 模型 (${glbFile.name})！系统已自动对齐米制尺度并加载摄影棚 HDRI 渲染，请在右侧确认/精调 49 项锚点并存入 Excel。`
+      );
+    } catch {
+      setStatusMsg("导入 .glb 失败：请确认文件是合法的二进制 .glb 格式（≤60MB）且本地 FastAPI 后端已启动。");
+    } finally {
+      setGenerating(false);
+    }
+  };
+
   const handleReferenceInGarage = (rec: CarDatasetRecord) => {
     const buildId = `ref_${rec.record_id}`;
     const mockBuild: AnalyzeCreatureResponse = {
@@ -310,6 +339,7 @@ export default function CarDatasetStudioPage() {
       },
       vehicle_config: {
         chassis_id: rec.base_chassis_id,
+        custom_glb_url: rec.glb_url,
         parts: {
           wheel: "wheel_turbine_01",
           spoiler: "spoiler_wing_sharp_02",
@@ -546,8 +576,23 @@ export default function CarDatasetStudioPage() {
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-gold-500 py-2.5 text-xs font-bold text-carbon-950 transition hover:bg-gold-400 disabled:opacity-50"
           >
             {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {generating ? "生成 3D & 49 锚点..." : "生成 3D 模型 & 标注 49 项锚点"}
+            {generating ? "生成 3D & 49 锚点..." : "多图生成 3D (Colab Hunyuan3D)"}
           </button>
+
+          {/* Route 2: Direct Photorealistic External .glb Car Model Import */}
+          <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-cyan-500/50 bg-cyan-500/10 py-2.5 text-xs font-bold text-cyan-300 transition hover:bg-cyan-500/20">
+            <input
+              type="file"
+              accept=".glb"
+              className="hidden"
+              onChange={(e) => {
+                handleImportExternalGlb(e.target.files?.[0] ?? null);
+                e.target.value = "";
+              }}
+            />
+            <Box className="h-4 w-4" />
+            导入外部写实精模 (.glb · Sketchfab/Blender)
+          </label>
         </div>
 
         {/* Step 2: Interactive 3D Viewport */}
@@ -559,14 +604,18 @@ export default function CarDatasetStudioPage() {
                 {draft && (
                   <span
                     className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
-                      draft.reconstruction_source === "colab_hunyuan3d_2mv"
-                        ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
-                        : "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30"
+                      draft.reconstruction_source === "imported_highres_glb"
+                        ? "bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-500/40"
+                        : draft.reconstruction_source === "colab_hunyuan3d_2mv"
+                          ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40"
+                          : "bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30"
                     }`}
                   >
-                    {draft.reconstruction_source === "colab_hunyuan3d_2mv"
-                      ? "✓ Colab Hunyuan3D-2mv 实拍重建"
-                      : "本地轮廓预览（连接 Colab 可启用 Hunyuan3D-2mv 真 3D）"}
+                    {draft.reconstruction_source === "imported_highres_glb"
+                      ? "✓ 外部写实精模 (.glb) + 摄影棚 HDRI"
+                      : draft.reconstruction_source === "colab_hunyuan3d_2mv"
+                        ? "✓ Colab Hunyuan3D-2mv 高精重建"
+                        : "本地轮廓预览（可导入 .glb 或连 Colab 重建）"}
                   </span>
                 )}
               </div>

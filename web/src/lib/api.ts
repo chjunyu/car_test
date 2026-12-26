@@ -592,3 +592,30 @@ export function getDatasetExcelDownloadUrl(): string {
   return `${API_BASE}/dataset/export/excel`;
 }
 
+export async function uploadExternalGlbApi(
+  file: File,
+  meta: {
+    brand_hint: string;
+    model_hint: string;
+    type_hint: string;
+    body_style: string;
+    year: number;
+    primary_hex?: string;
+  }
+): Promise<CarDatasetRecord> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("brand_hint", meta.brand_hint);
+  form.append("model_hint", meta.model_hint);
+  form.append("type_hint", meta.type_hint);
+  form.append("body_style", meta.body_style);
+  form.append("year", String(meta.year));
+  if (meta.primary_hex) form.append("primary_hex", meta.primary_hex);
+  const res = await fetch(`${API_BASE}/dataset/upload-glb`, {
+    method: "POST",
+    body: form,
+  });
+  if (!res.ok) throw new Error(`Upload external GLB failed: ${res.status}`);
+  return res.json();
+}
+

@@ -4,8 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { GodotMode, VehicleConfig } from "@/lib/godot-bridge";
+import {
+  buildAutomotiveStudioEnvTexture,
+  enhanceAutomotiveMaterials,
+  normalizeExternalGlbRoot,
+} from "@/lib/studio-env";
 import {
   resolveChassisGlbUrl,
   type DetachablePartMeta,
@@ -184,9 +188,8 @@ export function Vehicle3DViewer({
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
-    // Studio IBL Reflection Map (gives real glossy clearcoat showroom reflections!)
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+    // Automotive Photography Studio Softbox HDRI Reflections
+    const { texture: envTex, pmrem } = buildAutomotiveStudioEnvTexture(renderer);
     scene.environment = envTex;
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -601,9 +604,9 @@ export function Vehicle3DViewer({
     };
   }, []);
 
-  // Load 31-part Exterior .glb (StrictMode-safe)
+  // Load Exterior .glb (supports built-in archetypes, Colab Hunyuan3D-2mv, and imported high-res Sketchfab/Blender GLBs)
   useEffect(() => {
-    const glbUrl = resolveChassisGlbUrl(config.chassis_id);
+    const glbUrl = config.custom_glb_url || resolveChassisGlbUrl(config.chassis_id);
     const exteriorRoot = exteriorRootRef.current;
     if (!exteriorRoot) return;
 
@@ -618,36 +621,13 @@ export function Vehicle3DViewer({
         if (cancelled || exteriorRootRef.current !== exteriorRoot) return;
         while (exteriorRoot.children.length > 0) exteriorRoot.remove(exteriorRoot.children[0]);
 
+        normalizeExternalGlbRoot(gltf.scene, 4.45);
+        enhanceAutomotiveMaterials(gltf.scene);
+
         const foundParts: string[] = [];
         gltf.scene.traverse((obj) => {
           obj.userData.basePos = obj.position.clone();
           if (obj.name.startsWith("part_")) foundParts.push(obj.name);
-          if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
-            obj.castShadow = true;
-            obj.receiveShadow = true;
-            const orig = obj.material;
-            const isTire = obj.name === "part_wheels";
-            const phys = new THREE.MeshPhysicalMaterial({
-              color: orig.color.clone(),
-              metalness: orig.metalness,
-              roughness: orig.roughness,
-              emissive: orig.emissive.clone(),
-              transparent: orig.transparent,
-              opacity: orig.opacity,
-              clearcoat: isTire ? 0.0 : 1.0,
-              clearcoatRoughness: isTire ? 0.9 : 0.04,
-              reflectivity: 1.0,
-              envMapIntensity: isTire ? 0.5 : 1.8,
-              side: THREE.DoubleSide,
-            });
-            obj.material = phys;
-            obj.userData.baseColor = phys.color.clone();
-            obj.userData.baseMetalness = phys.metalness;
-            obj.userData.baseRoughness = phys.roughness;
-            obj.userData.baseEmissive = phys.emissive.clone();
-            obj.userData.baseOpacity = phys.opacity;
-            obj.userData.baseTransparent = phys.transparent;
-          }
         });
         onAvailablePartsLoaded?.(foundParts);
         exteriorRoot.add(gltf.scene);
@@ -680,7 +660,7 @@ export function Vehicle3DViewer({
     return () => {
       cancelled = true;
     };
-  }, [config.chassis_id]);
+  }, [config.chassis_id, config.custom_glb_url]);
 
   // Rebuild Procedural Interior, Bespoke Extras, BIW Chassis, Indexed+RBF Shader, and 24-Point Skeleton
   useEffect(() => {

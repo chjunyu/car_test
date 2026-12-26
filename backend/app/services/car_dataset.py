@@ -468,6 +468,56 @@ def generate_initial_car_record(
     )
 
 
+def create_record_from_imported_glb(
+    filename: str,
+    glb_bytes: bytes,
+    brand_hint: str = "",
+    model_hint: str = "",
+    type_hint: str = "auto",
+    body_style: str = "standard",
+    year: int = 2025,
+    primary_hex: str = "#1864C8",
+) -> CarDatasetRecord:
+    """Import an external photorealistic .glb car model (Sketchfab/Blender), save locally, and initialize 49 exterior anchors."""
+    if len(glb_bytes) < 12 or glb_bytes[:4] != b"glTF":
+        raise ValueError("Invalid .glb file: missing binary glTF header")
+
+    brand, model_name, vtype, chassis_id = _guess_chassis_and_type(filename, brand_hint, model_hint, type_hint)
+    record_id = f"car_{uuid4().hex[:8]}"
+    GENERATED_GLBS_DIR.mkdir(parents=True, exist_ok=True)
+    glb_filename = f"{record_id}.glb"
+    (GENERATED_GLBS_DIR / glb_filename).write_bytes(glb_bytes)
+
+    all_angles = set(ANGLE_SLOTS)
+    anchors = build_49_exterior_anchors(chassis_id, vtype, all_angles)
+    metrics = recompute_metrics_from_anchors(anchors)
+
+    return CarDatasetRecord(
+        record_id=record_id,
+        brand=brand,
+        model_name=model_name,
+        vehicle_type=vtype,
+        body_style=body_style or "standard",
+        year=year,
+        primary_hex=primary_hex or "#1864C8",
+        secondary_hex="#1E293B",
+        base_chassis_id=chassis_id,
+        glb_url=f"http://localhost:8000/api/v1/dataset/models/{glb_filename}",
+        reconstruction_source="imported_highres_glb",
+        image_filename=filename,
+        angle_images={"imported_glb": filename},
+        angle_coverage_pct=100.0,
+        image_aspect_ratio=1.6,
+        wheelbase_m=metrics["wheelbase_m"],
+        body_width_m=metrics["body_width_m"],
+        roof_height_m=metrics["roof_height_m"],
+        aspect_ratio=metrics["aspect_ratio"],
+        verified=False,
+        notes=f"Imported high-precision external 3D model ({filename}). Auto-normalized to metric scale with 49 editable anchors.",
+        anchors=anchors,
+    )
+
+
 class CarDatasetStore:
     """Manages verified multi-angle car reference models & exports AI-training-ready Excel (.xlsx) datasets."""
 

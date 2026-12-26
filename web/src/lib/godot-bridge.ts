@@ -17,6 +17,7 @@ export interface VehicleConfig {
     wrap_texture_url: string | null;
   };
   suspension_offset: number;
+  custom_glb_url?: string | null;
 }
 
 export interface SafetyTelemetry {

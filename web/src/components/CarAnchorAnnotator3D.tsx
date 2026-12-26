@@ -4,8 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { CarAnchorPoint } from "@/lib/api";
+import {
+  buildAutomotiveStudioEnvTexture,
+  enhanceAutomotiveMaterials,
+  normalizeExternalGlbRoot,
+} from "@/lib/studio-env";
 
 interface CarAnchorAnnotator3DProps {
   glbUrl: string;
@@ -60,13 +64,15 @@ export function CarAnchorAnnotator3D({
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
+    renderer.toneMappingExposure = 1.24;
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+    // High-contrast Automotive Photography Studio Softbox HDRI Reflections
+    const { texture: envTex, pmrem } = buildAutomotiveStudioEnvTexture(renderer);
     scene.environment = envTex;
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -76,10 +82,27 @@ export function CarAnchorAnnotator3D({
     controls.maxDistance = 12.0;
     controls.target.set(0, 0.72, 0);
 
-    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x0f172a, 0.9));
-    const key = new THREE.DirectionalLight(0xffffff, 2.0);
-    key.position.set(5, 10, 6);
+    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x0f172a, 0.75));
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(5.5, 11, 6.5);
+    key.castShadow = true;
+    key.shadow.mapSize.width = 2048;
+    key.shadow.mapSize.height = 2048;
     scene.add(key);
+
+    const rim = new THREE.DirectionalLight(0x38bdf8, 1.1);
+    rim.position.set(-7, 5, -6);
+    scene.add(rim);
+
+    // Subtle reflective studio floor + metric reference grid
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(10, 48),
+      new THREE.MeshStandardMaterial({ color: 0x0c111b, roughness: 0.28, metalness: 0.35 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.002;
+    floor.receiveShadow = true;
+    scene.add(floor);
 
     const grid = new THREE.GridHelper(10, 20, 0x334155, 0x1e293b);
     grid.position.y = 0.002;
@@ -145,7 +168,7 @@ export function CarAnchorAnnotator3D({
     };
   }, []);
 
-  // 2) Load .glb car model when glbUrl changes
+  // 2) Load .glb car model when glbUrl changes (auto-normalizes external Sketchfab/Blender/Hunyuan3D GLBs)
   useEffect(() => {
     const carRoot = carRootRef.current;
     if (!carRoot || !glbUrl) return;
@@ -158,16 +181,8 @@ export function CarAnchorAnnotator3D({
       (gltf) => {
         if (cancelled || carRootRef.current !== carRoot) return;
         while (carRoot.children.length > 0) carRoot.remove(carRoot.children[0]);
-        gltf.scene.traverse((obj) => {
-          if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
-            const mat = obj.material.clone();
-            mat.side = THREE.DoubleSide;
-            obj.material = mat;
-            obj.userData.origColor = mat.color.clone();
-            obj.userData.origOpacity = mat.opacity;
-            obj.userData.origTransparent = mat.transparent;
-          }
-        });
+        normalizeExternalGlbRoot(gltf.scene, 4.45);
+        enhanceAutomotiveMaterials(gltf.scene);
         carRoot.add(gltf.scene);
         applyBodyVisuals(carRoot, primaryHex, xray);
         setLoading(false);

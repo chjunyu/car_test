@@ -101,9 +101,40 @@ async def export_dataset_excel() -> Response:
     )
 
 
+@router.post("/upload-glb", response_model=CarDatasetRecord)
+async def upload_external_glb_model(
+    file: UploadFile = File(...),
+    brand_hint: str = Form(default=""),
+    model_hint: str = Form(default=""),
+    type_hint: str = Form(default="auto"),
+    body_style: str = Form(default="standard"),
+    year: int = Form(default=2025),
+    primary_hex: str = Form(default="#1864C8"),
+) -> CarDatasetRecord:
+    """Import a photorealistic external .glb car model (Sketchfab / Blender, up to 60MB) and initialize 49 anchors."""
+    from app.services.car_dataset import create_record_from_imported_glb
+
+    content = await file.read()
+    if len(content) > 60 * 1024 * 1024:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="GLB file exceeds 60MB")
+    try:
+        return create_record_from_imported_glb(
+            filename=file.filename or "imported_car.glb",
+            glb_bytes=content,
+            brand_hint=brand_hint,
+            model_hint=model_hint,
+            type_hint=type_hint,
+            body_style=body_style,
+            year=year,
+            primary_hex=primary_hex,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
 @router.get("/models/{filename}")
 async def serve_reconstructed_glb(filename: str) -> Response:
-    """Serve a Colab Hunyuan3D-2mv reconstructed .glb file saved in backend/app/data/generated_glbs/."""
+    """Serve a Colab Hunyuan3D-2mv reconstructed or imported .glb file saved in backend/app/data/generated_glbs/."""
     from app.services.car_dataset import GENERATED_GLBS_DIR
 
     safe_name = filename.replace("/", "").replace("\\", "").replace("..", "")

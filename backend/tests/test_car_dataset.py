@@ -84,3 +84,24 @@ def test_car_dataset_multi_angle_49_anchors_and_export_excel() -> None:
     # 4. Clean up test record
     del_res = client.delete(f"/api/v1/dataset/records/{saved['record_id']}")
     assert del_res.status_code == 200
+
+
+def test_import_external_glb_and_serve_model() -> None:
+    fake_glb = b"glTF\x02\x00\x00\x00\x14\x00\x00\x00\x00\x00\x00\x00JSON"
+    res = client.post(
+        "/api/v1/dataset/upload-glb",
+        files={"file": ("nissan_qashqai_highres.glb", fake_glb, "model/gltf-binary")},
+        data={"brand_hint": "Nissan", "model_hint": "Qashqai 2025", "type_hint": "suv"},
+    )
+    assert res.status_code == 200
+    rec = res.json()
+    assert rec["reconstruction_source"] == "imported_highres_glb"
+    assert rec["brand"] == "Nissan"
+    assert len(rec["anchors"]) == 49
+    assert rec["glb_url"].endswith(f"{rec['record_id']}.glb")
+
+    # Verify the uploaded GLB is immediately served back by FastAPI
+    dl = client.get(f"/api/v1/dataset/models/{rec['record_id']}.glb")
+    assert dl.status_code == 200
+    assert dl.content[:4] == b"glTF"
+
